@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+data/
+.env
+# Personal ignore files often leave out every .env.*
+!.env.example
+*.keystore
+*.jks
+.DS_Store
+# Private overlay: the settings of one home, in a repository of its own.
+private/

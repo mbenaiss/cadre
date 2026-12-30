@@ -1,0 +1,6 @@
+{
+  "name": "cadre-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "bun run src/index.ts", "test": "bun test" }
+}

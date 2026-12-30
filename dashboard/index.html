@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280, initial-scale=1, user-scalable=no">
+  <title>Cadre</title>
+</head>
+<body>
+  <div class="stage is-boot" id="stage" data-mode="day">
+    <nav class="rail" id="rail" aria-label="Sections">
+      <button class="rail-item" data-go="today"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><span>Aujourd’hui</span></button>
+      <button class="rail-item" data-go="agenda"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Agenda</span></button>
+      <button class="rail-item" data-go="maison"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Maison</span></button>
+      <button class="rail-item" data-go="music"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Musique</span></button>
+      <button class="rail-item" data-go="photos"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg><span>Photos</span></button>
+      <button class="rail-item" data-go="servers"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Serveurs</span></button>
+      <button class="rail-item" data-go="agent"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span>Assistant</span></button>
+      <button class="rail-item" data-go="settings"><svg class="i" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Réglages</span></button>
+      <div class="rail-clock" id="railClock"><b></b><i class="rail-dot" id="railDot"></i></div>
+    </nav>
+    <main class="views">
+      <section class="view" id="view-today" data-view="today"></section>
+      <section class="view" id="view-agenda" data-view="agenda"></section>
+      <section class="view" id="view-maison" data-view="maison"></section>
+      <section class="view" id="view-music" data-view="music"></section>
+      <section class="view" id="view-photos" data-view="photos"></section>
+      <section class="view" id="view-servers" data-view="servers"></section>
+      <section class="view" id="view-agent" data-view="agent"></section>
+      <section class="view" id="view-settings" data-view="settings"></section>
+      <div class="banners" id="banners"></div>
+    </main>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="offline" id="offline">Home Assistant injoignable · reconnexion…</div>
+    <div class="sheet-layer" id="sheetLayer"></div>
+    <div class="pair" id="pair"></div>
+    <div class="takeover" id="takeover" role="alertdialog"></div>
+    <div class="ambient" id="ambient"></div>
+  </div>
+  <script>
+    // Plain ES5: the engines this message is for cannot read anything newer.
+    (function () {
+      var found = /Chrome\/(\d+)/.exec(navigator.userAgent), tooOld = found && Number(found[1]) < 106;
+      function explain() {
+        document.body.innerHTML = '<div style="padding:90px 80px;background:#f2ede4;color:#2b2622;font:26px/1.5 sans-serif;height:800px">'
+          + '<h1 style="font-size:42px;margin:0 0 24px">Moteur web trop ancien</h1>'
+          + '<p>Cet appareil affiche les pages avec la version ' + found[1] + ' de son moteur web. Le cadre demande la version 106 ou plus.</p>'
+          + '<p>Mets à jour « Android System WebView » (ou Chrome) dans le Play Store, puis redémarre l’appareil.</p></div>';
+      }
+      if (tooOld && !('noModule' in document.createElement('script'))) { explain(); return; }
+      // Wall display self-healing: reload until the bundle starts (network blip at boot).
+      setTimeout(function () {
+        if (window.CadreReady) return;
+        if (!tooOld) { location.reload(); return; }
+        explain();
+        setTimeout(function () { location.reload(); }, 60000);
+      }, 15000);
+    })();
+  </script>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

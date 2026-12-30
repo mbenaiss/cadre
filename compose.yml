@@ -1,0 +1,21 @@
+services:
+  cadre:
+    image: "${CADRE_IMAGE:-ghcr.io/mbenaiss/cadre:latest}"
+    container_name: cadre
+    env_file: .env
+    environment:
+      # Fixed inside the container, whatever .env says.
+      DATA_DIR: /data
+      PORT: "8787"
+    user: "${CADRE_USER:-0:0}"
+    volumes:
+      - ./data:/data
+    ports:
+      - "${CADRE_PORT:-8787}:8787"
+    mem_limit: 384m
+    logging: { options: { max-size: 1m, max-file: "2" } }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

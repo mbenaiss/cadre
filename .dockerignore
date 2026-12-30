@@ -1,0 +1,14 @@
+# Only what the image needs: private/, .env and data/ never reach the build.
+*
+!dashboard
+!server
+!icloud
+!cli
+!LICENSE
+!THIRD_PARTY.md
+!android/LICENSE-photo-frame-dashboard.txt
+**/node_modules
+**/dist
+**/data
+**/.env*
+**/.DS_Store

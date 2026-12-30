@@ -1,0 +1,121 @@
+{
+  "rooms": [
+    { "name": "Salon", "areas": ["salon"], "temp": "sensor.air_salon_temperature", "hum": "sensor.air_salon_humidite", "co2": "sensor.air_salon_co2", "pm": "sensor.air_salon_pm2_5", "light": "light.salon" },
+    { "name": "Chambre", "areas": ["chambre"], "temp": "sensor.air_chambre_temperature", "hum": "sensor.air_chambre_humidite", "co2": "sensor.air_chambre_co2", "light": "light.chambre", "bedroom": true },
+    { "name": "Chambre de Zoe", "short": "Zoe", "areas": ["chambre_de_zoe"], "temp": "sensor.air_zoe_temperature", "hum": "sensor.air_zoe_humidite", "light": "light.chambre_de_zoe", "bedroom": true },
+    { "name": "Entrée", "areas": ["entree", "dressing"], "temp": "sensor.entree_temperature", "hum": "sensor.entree_humidite" }
+  ],
+  "calendars": [
+    { "id": "calendar.famille", "name": "Famille", "color": "#D9382C" },
+    { "id": "calendar.travail", "name": "Travail", "color": "#2F6FED" },
+    { "id": "calendar.vacances_scolaires", "name": "Vacances scolaires", "color": "#16875A" }
+  ],
+  "weather": {
+    "entity": "weather.vincennes",
+    "place": "Vincennes",
+    "nextRain": "sensor.vincennes_next_rain",
+    "alert": "sensor.94_weather_alert",
+    "uv": "sensor.vincennes_uv",
+    "rainChance": "sensor.vincennes_rain_chance",
+    "dailyRain": "sensor.vincennes_daily_precipitation",
+    "clouds": "sensor.vincennes_cloud_cover",
+    "airQuality": "sensor.qualite_air",
+    "airQualityLabel": "Air à Vincennes",
+    "pollen": "sensor.pollen_total",
+    "pollens": [
+      { "id": "sensor.pollen_graminees", "name": "Graminées" },
+      { "id": "sensor.pollen_bouleau", "name": "Bouleau" }
+    ],
+    "chips": [{ "label": "Piscine", "entity": "sensor.piscine_temperature", "when": "binary_sensor.piscine_ouverte" }]
+  },
+  "airing": "sensor.recommandation_aeration",
+  "scenes": [
+    { "id": "scene.a_la_maison", "name": "À la maison", "icon": "home", "moments": ["evening"] },
+    { "id": "scene.je_sors", "name": "Je sors", "icon": "door", "moments": { "morning": 1, "day": 2 } },
+    { "id": "scene.bonne_nuit", "name": "Bonne nuit", "icon": "moon", "moments": ["evening", "tomorrow"] },
+    { "id": "scene.film", "name": "Film", "icon": "film" }
+  ],
+  "lights": [
+    { "id": "light.salon", "name": "Salon" },
+    { "id": "light.chambre", "name": "Chambre" },
+    { "id": "light.chambre_de_zoe", "name": "Zoe" }
+  ],
+  "allLights": "light.toutes_les_lumieres",
+  "modes": [
+    { "id": "input_boolean.absent", "name": "Mode absent", "icon": "away" },
+    { "id": "input_boolean.vacances", "name": "Vacances", "icon": "sun" }
+  ],
+  "doors": [
+    { "id": "binary_sensor.porte_entree_contact", "name": "Porte d’entrée", "short": "Entrée" },
+    { "id": "binary_sensor.porte_fenetre_salon_contact", "name": "Porte-fenêtre du salon", "short": "Porte-fenêtre" }
+  ],
+  "leaks": [
+    { "id": "binary_sensor.fuite_cuisine", "name": "Cuisine" },
+    { "id": "binary_sensor.fuite_salle_de_bain", "name": "Salle de bain" }
+  ],
+  "smoke": [{ "id": "binary_sensor.fumee_couloir", "name": "Couloir" }],
+  "presence": ["binary_sensor.presence_salon"],
+  "health": {
+    "ignore": "imprimante|iphone|^media_player\\.|^switch\\.",
+    "mute": "guirlande",
+    "lowBattery": 35,
+    "backup": "sensor.backup_last_successful_automatic_backup"
+  },
+  "energy": {
+    "today": "sensor.consommation_du_jour",
+    "index": "sensor.compteur_index",
+    "power": "sensor.compteur_puissance_apparente",
+    "subscription": "sensor.compteur_intensite_souscrite"
+  },
+  "purifier": {
+    "name": "Purificateur",
+    "fan": "fan.purificateur",
+    "climate": "climate.purificateur",
+    "osc": "switch.purificateur_oscillation",
+    "night": "switch.purificateur_mode_nuit",
+    "focus": "switch.purificateur_flux_dirige",
+    "filter": "sensor.purificateur_filtre"
+  },
+  "vacuum": "vacuum.aspirateur",
+  "todo": { "reminders": "todo.rappels", "shopping": "todo.liste_de_courses" },
+  "music": {
+    "configEntry": "01HZX3EXAMPLE0MUSIC0ASSIST",
+    "players": [
+      { "id": "media_player.salon_enceintes", "name": "Salon" },
+      { "id": "media_player.chambre_enceinte", "name": "Chambre" },
+      { "id": "media_player.television", "name": "Télévision", "native": true }
+    ],
+    "playlists": [
+      { "name": "Dimanche matin", "volume": 25 },
+      { "name": "All favorited tracks", "label": "Tous les favoris", "volume": 30, "shuffle": true }
+    ],
+    "playlistScript": "jouer_playlist"
+  },
+  "voice": { "stt": "stt.home_assistant_cloud" },
+  "servers": { "servicesUrl": "http://192.0.2.30:8080" },
+  "metro": {
+    "badge": "1",
+    "label": "Bastille → Nation",
+    "hideDestination": "ch.teau de vincennes",
+    "line": "C01371",
+    "quay": "99999",
+    "skipDestination": "la d.fense",
+    "stations": ["Bastille", "Gare de Lyon", "Reuilly-Diderot", "Nation"],
+    "hours": [6, 20],
+    "lineLabel": "Métro 1"
+  },
+  "football": { "name": "Real Madrid", "teamId": "86" },
+  "homelab": [
+    { "id": "internet", "label": "Internet", "url": "https://www.gstatic.com/generate_204" },
+    { "id": "nas", "label": "NAS", "host": "192.0.2.20", "port": 443 }
+  ],
+  "proxmox": { "hosts": ["192.0.2.21", "192.0.2.22"] },
+  "assistant": {
+    "name": "Assistant",
+    "url": "http://192.0.2.40:8787",
+    "suggestions": ["Quel temps fera-t-il demain ?", "Éteins toutes les lumières"],
+    "prompt": "Tu es l'assistant de l'écran mural de la famille Martin. Réponds en français, en quelques phrases courtes, sans markdown."
+  },
+  "parcels": { "url": "http://192.0.2.40:8787", "db": "parcels.db" },
+  "features": { "photos": true, "metro": true, "football": true, "homelab": true, "proxmox": true, "assistant": true, "parcels": true }
+}

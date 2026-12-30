@@ -2,7 +2,7 @@
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync } from "node:crypto";
 import { UserError } from "./errors";
 
-const INFO = "cadre-icloud-login-v1";
+const INFO = "wallframe-icloud-login-v1";
 const raw = (jwk: { x?: string }) => Buffer.from(jwk.x!, "base64url");
 
 export class Sealer {

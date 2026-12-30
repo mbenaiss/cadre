@@ -1,5 +1,5 @@
 // Read-only view of a Proxmox cluster. PVE_TOKEN is an API token whose user only has the role PVEAuditor, for example
-// « cadre@pve!frame=... ».
+// « wallframe@pve!frame=... ».
 import { secret } from "./settings.ts";
 
 const CACHE_MS = 20_000;

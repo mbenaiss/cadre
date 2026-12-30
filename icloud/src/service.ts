@@ -1,4 +1,4 @@
-// iCloud module, run by the server of cadre. Nothing here is authenticated: the server checks the token of the frame
+// iCloud module, run by the server of wallframe. Nothing here is authenticated: the server checks the token of the frame
 // before it calls handle().
 import { join } from "node:path";
 import { Connector } from "./connector";

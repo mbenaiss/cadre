@@ -2,11 +2,11 @@
 
 [English](configuration.md)
 
-Home Assistant, la langue et les fonctions optionnelles se règlent sur l'écran, dans les **Réglages**. Ce fichier sert au
-reste.
+Home Assistant, la langue et les fonctions optionnelles se règlent sur l'écran, dans les **Réglages**. Ce fichier sert
+au reste.
 
-Le serveur relit ta maison dans Home Assistant toutes les cinq minutes. `data/config.json` corrige ou complète ce qu'il a
-trouvé : chaque réglage est facultatif, et un fichier d'une ligne suffit.
+Le serveur relit ta maison dans Home Assistant toutes les cinq minutes. `data/config.json` corrige ou complète ce qu'il
+a trouvé : chaque réglage est facultatif, et un fichier d'une ligne suffit.
 
 ```json
 { "rooms": [{ "name": "Salon", "areas": ["salon"] }], "vacuum": null }
@@ -15,8 +15,8 @@ trouvé : chaque réglage est facultatif, et un fichier d'une ligne suffit.
 - Un objet est fusionné avec ce qui a été trouvé, clé par clé.
 - Une liste remplace celle qui a été trouvée : copie l'actuelle depuis `data/state/discovered.json`, puis modifie-la.
 - `null` cache un bloc : `"vacuum": null`.
-- Le fichier est relu dès qu'il change, sans redémarrage, et les écrans suivent en moins de deux minutes. En cas d'erreur,
-  les réglages précédents restent en place ; `cadre logs` dit où elle est.
+- Le fichier est relu dès qu'il change, sans redémarrage, et les écrans suivent en moins de deux minutes. En cas
+  d'erreur, les réglages précédents restent en place ; `wallframe logs` dit où elle est.
 
 [config.example.json](../config.example.json) montre chaque réglage avec des valeurs réalistes.
 
@@ -48,7 +48,7 @@ trouvé : chaque réglage est facultatif, et un fichier d'une ligne suffit.
 
 ## Ce que règle l'écran
 
-Ce qui est écrit dans `config.json` ou dans `.env` l'emporte sur l'écran, qui l'affiche alors avec un cadenas : `language`
-(`en` ou `fr`), `metro`, `football`, `proxmox`, `homelab`, `parcels`, `assistant`, et dans `.env` : `HA_URL`, `HA_TOKEN`,
-`IDFM_PRIM_KEY`, `PVE_TOKEN`. Ce que l'écran enregistre est dans `data/state/settings.json`, lisible par le serveur
-seulement.
+Ce qui est écrit dans `config.json` ou dans `.env` l'emporte sur l'écran, qui l'affiche alors avec un cadenas :
+`language` (`en` ou `fr`), `metro`, `football`, `proxmox`, `homelab`, `parcels`, `assistant`, et dans `.env` : `HA_URL`,
+`HA_TOKEN`, `IDFM_PRIM_KEY`, `PVE_TOKEN`. Ce que l'écran enregistre est dans `data/state/settings.json`, lisible par le
+serveur seulement.

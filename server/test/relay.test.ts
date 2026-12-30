@@ -31,18 +31,18 @@ test("a Home Assistant that lost its power is noticed, although nothing closed",
       step++;
     },
   } });
-  const cadre = serve(`http://127.0.0.1:${frozen.port}`, 40), s = await signIn(cadre.url.origin);
+  const wallframe = serve(`http://127.0.0.1:${frozen.port}`, 40), s = await signIn(wallframe.url.origin);
   expect(await s.closed).toBe(1013);
-  await cadre.stop(true);
+  await wallframe.stop(true);
   frozen.stop(true);
 });
 
 test("a quiet house is not a dead one", async () => {
   const ha = fakeHomeAssistant();
-  const cadre = serve(ha.url, 40), s = await signIn(cadre.url.origin);
+  const wallframe = serve(ha.url, 40), s = await signIn(wallframe.url.origin);
   await Bun.sleep(250);
   s.send({ id: 1, type: "energy/get_prefs" });
   expect(await s.next()).toMatchObject({ id: 1, success: true });
-  await cadre.stop(true);
+  await wallframe.stop(true);
   ha.stop();
 });

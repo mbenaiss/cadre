@@ -2,7 +2,7 @@
 all: lint build test
 
 lint:
-	shellcheck install.sh cli/cadre
+	shellcheck install.sh cli/wallframe
 
 build:
 	cd dashboard && bun install --frozen-lockfile && bun run build
@@ -15,7 +15,7 @@ test:
 	sh android/test.sh
 
 image:
-	docker build -t cadre:dev .
+	docker build -t wallframe:dev .
 
 apk:
 	android/build.sh

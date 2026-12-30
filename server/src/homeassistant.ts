@@ -124,7 +124,7 @@ export async function tokenFromCode(url: string, client: string, code: string, n
   const { access_token, refresh_token } = (r.ok ? await r.json() : {}) as { access_token?: string; refresh_token?: string };
   if (!access_token) throw new Error(`the sign-in was refused (${r.status})`);
   // The name must be new: Home Assistant refuses two tokens with the same one.
-  const token = await longLived(url, access_token, `Cadre ${now.toISOString().slice(0, 19).replace("T", " ")}`);
+  const token = await longLived(url, access_token, `Wallframe ${now.toISOString().slice(0, 19).replace("T", " ")}`);
   // The session of the sign-in is not needed any more.
   if (refresh_token) await ask({ action: "revoke", token: refresh_token }).catch(() => {});
   return token;

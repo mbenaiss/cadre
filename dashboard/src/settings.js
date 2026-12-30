@@ -1,5 +1,5 @@
 // Frame preferences, stored on the device (they describe this screen, not the house).
-const KEY = 'cadre.settings';
+const KEY = 'wallframe.settings';
 const VERSION = 2;
 const DEFAULTS = {
   v: VERSION,
@@ -61,7 +61,7 @@ export function resolvedTheme() {
   return h >= 19 || h < 7 ? 'sombre' : 'papier';
 }
 
-const K = () => window.CadreKiosk;
+const K = () => window.WallframeKiosk;
 export const kiosk = {
   has: (fn) => !!(K() && K()[fn]),
   call: (fn, ...a) => { try { return K() && K()[fn] ? K()[fn](...a) : null; } catch (e) { return null; } },

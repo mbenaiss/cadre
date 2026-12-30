@@ -1,4 +1,4 @@
-package io.github.mbenaiss.cadre;
+package io.github.mbenaiss.wallframe;
 
 import android.app.Activity;
 import android.Manifest;
@@ -42,13 +42,13 @@ import java.io.ByteArrayOutputStream;
 /**
  * Home-screen kiosk for the wall frame. Kiosk shell adapted from wesbos/photo-frame-dashboard.
  * - Asks for the server address once (SetupScreen), then shows that server's dashboard.
- * - The CadreKiosk bridge gives the page the microphone, volume, light sensor and brightness.
+ * - The WallframeKiosk bridge gives the page the microphone, volume, light sensor and brightness.
  * - Two fingers held still for 1.5 s opens Android settings (Wi-Fi, etc.).
- * - Remote debugging only with: am start -n io.github.mbenaiss.cadre/.MainActivity --ez debug true
+ * - Remote debugging only with: am start -n io.github.mbenaiss.wallframe/.MainActivity --ez debug true
  */
 public class MainActivity extends Activity {
-  static final String TAG = "Cadre";
-  static final String PREFS = "cadre";
+  static final String TAG = "Wallframe";
+  static final String PREFS = "wallframe";
   static final String PREF_ORIGIN = "origin";
   static final int FAILURES_BEFORE_BUTTON = 3;
   static final long EXIT_HOLD_MS = 1500;
@@ -315,7 +315,7 @@ public class MainActivity extends Activity {
     s.setDomStorageEnabled(true);
     s.setUseWideViewPort(true);
     s.setMediaPlaybackRequiresUserGesture(false);
-    web.addJavascriptInterface(new Bridge(), "CadreKiosk");
+    web.addJavascriptInterface(new Bridge(), "WallframeKiosk");
     web.setWebViewClient(new WebViewClient() {
       @Override
       public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) { currentUrl = url == null ? "" : url; }

@@ -12,7 +12,7 @@ const install = async () => { const r = await pc.install(); expect([r.err, r.cod
 test("the dry run says where and writes nothing", async () => {
   const r = await pc.install(["--dry-run"]);
   expect(r.code).toBe(0);
-  expect(r.out).toContain(pc.cadre);
+  expect(r.out).toContain(pc.wallframe);
   expect(readdirSync(pc.home)).toEqual([]);
   expect(pc.log).not.toMatch(/pull|up|run/);
 });
@@ -33,13 +33,13 @@ test("installs the files, with the settings readable by the user only", async ()
   const r = await pc.install(["--yes"]);
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
-  expect(statSync(join(pc.cadre, ".env")).mode & 0o777).toBe(0o600);
-  expect(pc.read(".env")).toContain(`CADRE_PORT=${pc.port}`);
-  expect(pc.read(".env")).toContain(`CADRE_USER=${process.getuid!()}:${process.getgid!()}`);
-  expect(existsSync(join(pc.cadre, "data"))).toBe(true);
+  expect(statSync(join(pc.wallframe, ".env")).mode & 0o777).toBe(0o600);
+  expect(pc.read(".env")).toContain(`WALLFRAME_PORT=${pc.port}`);
+  expect(pc.read(".env")).toContain(`WALLFRAME_USER=${process.getuid!()}:${process.getgid!()}`);
+  expect(existsSync(join(pc.wallframe, "data"))).toBe(true);
   expect(statSync(pc.bin).mode & 0o111).toBe(0o111);
   expect(r.out).toContain(".zshrc");
-  expect((await pc.cli(["--help"])).out).toContain("cadre pair");
+  expect((await pc.cli(["--help"])).out).toContain("wallframe pair");
 });
 
 test("works when it is piped, and speaks French", async () => {
@@ -61,13 +61,13 @@ test("the installation asks nothing, and ends with what to type on the screen", 
 
 test("a second run updates and keeps the settings and the folder", async () => {
   const elsewhere = join(pc.home, "écran mural");
-  expect((await pc.install(["--yes", "--dir", elsewhere, "--image", "registry.example.org/cadre:beta"])).code).toBe(0);
-  delete pc.env.CADRE_INSTALL_PORT;
+  expect((await pc.install(["--yes", "--dir", elsewhere, "--image", "registry.example.org/wallframe:beta"])).code).toBe(0);
+  delete pc.env.WALLFRAME_INSTALL_PORT;
   const env = join(elsewhere, ".env");
   writeFileSync(env, `# ma maison\n${await Bun.file(env).text()}IDFM_PRIM_KEY=Kq3Yw7Zt1pXvR8sM\n`);
   writeFileSync(join(elsewhere, "data/config.json"), `{"football":{"teamId":"86"}}`);
   const before = await Bun.file(env).text();
-  writeFileSync(join(pc.source(), "compose.yml"), "services:\n  cadre:\n    image: ghcr.io/mbenaiss/cadre:latest\n    env_file: .env\n    restart: always\n");
+  writeFileSync(join(pc.source(), "compose.yml"), "services:\n  wallframe:\n    image: ghcr.io/mbenaiss/wallframe:latest\n    env_file: .env\n    restart: always\n");
   const r = await pc.install(["--yes"]);
   expect(r.err).toBe("");
   expect(r.code).toBe(0);
@@ -75,7 +75,7 @@ test("a second run updates and keeps the settings and the folder", async () => {
   expect(await Bun.file(join(elsewhere, "data/config.json")).text()).toBe(`{"football":{"teamId":"86"}}`);
   expect(await Bun.file(join(elsewhere, "compose.yml")).text()).toContain("restart: always");
   expect(existsSync(join(elsewhere, "compose.yml.bak"))).toBe(true);
-  expect(existsSync(pc.cadre)).toBe(false);
+  expect(existsSync(pc.wallframe)).toBe(false);
   expect(pc.log).toContain("up -d --force-recreate");
   expect(r.out).not.toContain("042 917");
   // The update of the command itself takes the same way.
@@ -85,7 +85,7 @@ test("a second run updates and keeps the settings and the folder", async () => {
 
 test("an image built on this machine is used when it cannot be downloaded", async () => {
   pc.flag("no-registry");
-  const r = await pc.install(["--yes", "--image", "cadre:local"]);
+  const r = await pc.install(["--yes", "--image", "wallframe:local"]);
   expect(r.code).toBe(0);
   expect(r.out).toContain("already on this machine");
 });
@@ -104,7 +104,7 @@ test("without docker: explained on a Mac, offered on Debian, never run without a
   expect(mac.out).toContain("Docker Desktop");
 
   writeFileSync(join(pc.dir, "os-release"), "ID=ubuntu\nID_LIKE=debian\n");
-  const linux = { env: { FAKE_UNAME: "Linux", CADRE_OS_RELEASE: join(pc.dir, "os-release") } };
+  const linux = { env: { FAKE_UNAME: "Linux", WALLFRAME_OS_RELEASE: join(pc.dir, "os-release") } };
   const debian = await pc.install([], linux);
   expect(debian.code).toBe(1);
   expect(debian.out).toContain("curl -fsSL https://get.docker.com -o get-docker.sh");
@@ -148,13 +148,13 @@ test("options that make no sense are refused", async () => {
   expect(readdirSync(pc.home)).toEqual([]);
 });
 
-// --- the cadre command -------------------------------------------------------------------------------------------------
+// --- the wallframe command ---------------------------------------------------------------------------------------------
 
 test("alone, it says where the frame is and what it can do, in both languages", async () => {
   await install();
   const en = await pc.cli(), fr = await pc.cli([], { env: { LANG: "fr_FR.UTF-8" } });
   expect([en.code, en.err]).toEqual([0, ""]);
-  expect(en.out).toStartWith(`Cadre 1.4.0  ${pc.address}\n`);
+  expect(en.out).toStartWith(`Wallframe 1.4.0  ${pc.address}\n`);
   expect(en.out).toContain("connect a screen");
   expect(fr.out).toContain("connecter un écran");
   expect((await pc.cli(["features"])).code).toBe(2);
@@ -168,8 +168,8 @@ test("pair gives a new code, and says when the server is stopped", async () => {
   rmSync(join(pc.dir, "state"));
   const stopped = await pc.cli(["pair"]);
   expect([stopped.code, stopped.out]).toEqual([1, ""]);
-  expect(stopped.err).toContain("cadre restart");
-  expect((await pc.cli()).out).toContain("Cadre is stopped");
+  expect(stopped.err).toContain("wallframe restart");
+  expect((await pc.cli()).out).toContain("Wallframe is stopped");
 });
 
 test("a server that starts and dies shows its log", async () => {
@@ -177,7 +177,7 @@ test("a server that starts and dies shows its log", async () => {
   pc.flag("broken");
   const r = await pc.cli(["restart"]);
   expect(r.code).toBe(1);
-  expect(r.err).toContain("Cadre listens on port");
+  expect(r.err).toContain("Wallframe listens on port");
 });
 
 test("a port that is taken is refused before anything is written", async () => {
@@ -192,7 +192,7 @@ test("a port already taken is explained", async () => {
   pc.flag("port-taken");
   const r = await pc.install();
   expect(r.code).toBe(1);
-  expect(r.err).toContain("CADRE_PORT");
+  expect(r.err).toContain("WALLFRAME_PORT");
 });
 
 test("uninstall keeps the data, purge deletes it only after a yes", async () => {
@@ -205,12 +205,12 @@ test("uninstall keeps the data, purge deletes it only after a yes", async () => 
   expect((await pc.cli(["uninstall", "--yes"])).code).toBe(0);
   expect(pc.log).toContain("compose down");
   expect(existsSync(pc.bin)).toBe(false);
-  expect(existsSync(join(pc.cadre, "data"))).toBe(true);
+  expect(existsSync(join(pc.wallframe, "data"))).toBe(true);
 
   await install();
-  writeFileSync(join(pc.cadre, "photo-de-zoe.jpg"), "");
+  writeFileSync(join(pc.wallframe, "photo-de-zoe.jpg"), "");
   expect((await pc.cli(["uninstall", "--purge", "--yes"])).code).toBe(0);
-  expect(readdirSync(pc.cadre)).toEqual(["photo-de-zoe.jpg"]);
+  expect(readdirSync(pc.wallframe)).toEqual(["photo-de-zoe.jpg"]);
 });
 
 test("a variable exported by the shell does not replace the one of .env", async () => {

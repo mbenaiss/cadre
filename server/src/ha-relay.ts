@@ -61,7 +61,7 @@ export function relay(frameToken: string, script: () => string | undefined = () 
     open(screen) {
       screens.add(screen);
       screen.data.timer = setTimeout(() => screen.close(screen.data.state === "waiting" ? POLICY : TRY_AGAIN, "Too slow"), LOGIN_MS);
-      screen.send('{"type":"auth_required","ha_version":"cadre"}');
+      screen.send('{"type":"auth_required","ha_version":"wallframe"}');
     },
     message(screen, data) {
       const link = screen.data;

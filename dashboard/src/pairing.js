@@ -7,8 +7,8 @@ import { icon } from './icons.js';
 const LENGTH = 6;
 const ERRORS = {
   wrong_code: tr('This is not the right code. Check it and try again.', 'Ce code n’est pas le bon. Vérifie-le et recommence.'),
-  too_many_attempts: tr('Too many tries. Run “cadre pair” on the server for a new code.', 'Trop d’essais. Lance « cadre pair » sur le serveur pour obtenir un nouveau code.'),
-  expired: tr('This code has expired. Run “cadre pair” on the server for a new one.', 'Ce code a expiré. Lance « cadre pair » sur le serveur pour en obtenir un nouveau.'),
+  too_many_attempts: tr('Too many tries. Run “wallframe pair” on the server for a new code.', 'Trop d’essais. Lance « wallframe pair » sur le serveur pour obtenir un nouveau code.'),
+  expired: tr('This code has expired. Run “wallframe pair” on the server for a new one.', 'Ce code a expiré. Lance « wallframe pair » sur le serveur pour en obtenir un nouveau.'),
   unreachable: tr('The server does not answer. Check that it is running, then try again.', 'Le serveur ne répond pas. Vérifie qu’il est démarré, puis recommence.'),
 };
 export const pairingError = (code) => ERRORS[code] || tr('Pairing failed. Try again in a moment.', 'L’association a échoué. Recommence dans un instant.');
@@ -28,7 +28,7 @@ export function openLayer(html, cls = '') {
   el.innerHTML = html;
   el.className = 'pair is-open ' + cls;
   // The page is alive: index.html must not reload it while someone types the code.
-  window.CadreReady = true;
+  window.WallframeReady = true;
   return el;
 }
 export function closeLayer() { const el = $('#pair'); el.classList.remove('is-open'); el.innerHTML = ''; }
@@ -44,7 +44,7 @@ export function bindLanguage(el, before = async () => {}) {
 }
 
 export function showWaiting(text) {
-  openLayer('<div class="pair-wait"><div class="label">Cadre</div><h1 class="serif">' + text + '</h1><p>' + API_URL.replace(/^https?:\/\//, '') + '</p></div>');
+  openLayer('<div class="pair-wait"><div class="label">Wallframe</div><h1 class="serif">' + text + '</h1><p>' + API_URL.replace(/^https?:\/\//, '') + '</p></div>');
 }
 
 let asking = null;
@@ -52,7 +52,7 @@ let asking = null;
 export function pair() {
   return (asking = asking || new Promise((resolve) => {
     const el = openLayer('<div class="pair-text"><div class="label">' + icon('lock', 18) + tr('First connection', 'Première connexion') + '</div><h1 class="serif">' + tr('Pair the frame', 'Associer le cadre') + '</h1>' +
-      '<p>' + tr('Type the six digits shown at the end of the installation. For a new code, run “cadre pair” on the server.', 'Tape les six chiffres affichés à la fin de l’installation. Pour un nouveau code, lance « cadre pair » sur le serveur.') + '</p>' +
+      '<p>' + tr('Type the six digits shown at the end of the installation. For a new code, run “wallframe pair” on the server.', 'Tape les six chiffres affichés à la fin de l’installation. Pour un nouveau code, lance « wallframe pair » sur le serveur.') + '</p>' +
       '<div class="ps-code">' + '<i></i>'.repeat(LENGTH) + '</div><p class="ps-error" role="alert"></p>' +
       '<p class="pair-server">' + tr('Server: ', 'Serveur : ') + API_URL.replace(/^https?:\/\//, '') + '</p></div>' +
       '<div class="ps-pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<button data-n="' + n + '">' + n + '</button>').join('') +

@@ -52,7 +52,7 @@ export type Team = { id: string; name: string; league: string };
 
 export async function findTeams(name: string, fetcher: Fetch = fetch): Promise<Team[]> {
   const query = new URLSearchParams({ query: name.trim(), type: "team", sport: "soccer", limit: "8" });
-  const { items = [] } = await getJson(fetcher, `https://site.web.api.espn.com/apis/common/v3/search?${query}`, { "User-Agent": "cadre" });
+  const { items = [] } = await getJson(fetcher, `https://site.web.api.espn.com/apis/common/v3/search?${query}`, { "User-Agent": "wallframe" });
   return items.filter((t: any) => t?.id && t?.displayName).map((t: any) => ({ id: String(t.id), name: String(t.displayName), league: leagueName(String(t.defaultLeagueSlug ?? "")) }));
 }
 

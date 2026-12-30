@@ -14,7 +14,7 @@ RUN rm -rf server/test icloud/test \
   && find dashboard/dist -name '*.woff' -delete
 
 FROM oven/bun:1.4.2-alpine
-LABEL org.opencontainers.image.source=https://github.com/mbenaiss/cadre
+LABEL org.opencontainers.image.source=https://github.com/mbenaiss/wallframe
 WORKDIR /app/server
 COPY --from=build /app/dashboard/dist /app/dashboard/dist
 COPY --from=build /app/icloud /app/icloud
@@ -24,6 +24,6 @@ COPY android/LICENSE-photo-frame-dashboard.txt /app/android/
 ARG VERSION=
 # The base image has a version of its own.
 LABEL org.opencontainers.image.version=$VERSION
-ENV NODE_ENV=production DATA_DIR=/data CADRE_VERSION=$VERSION
+ENV NODE_ENV=production DATA_DIR=/data WALLFRAME_VERSION=$VERSION
 EXPOSE 8787
 CMD ["bun", "--smol", "run", "src/index.ts"]

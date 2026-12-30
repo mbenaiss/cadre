@@ -8,7 +8,7 @@ import { seal } from "../../dashboard/src/seal.js";
 
 // Above the time a test waits for a line of the log: a timeout would also stop the server that the other tests share.
 setDefaultTimeout(20_000);
-const root = mkdtempSync(join(tmpdir(), "cadre-server-")), dist = join(root, "dist");
+const root = mkdtempSync(join(tmpdir(), "wallframe-server-")), dist = join(root, "dist");
 mkdirSync(join(dist, "assets"), { recursive: true });
 writeFileSync(join(dist, "index.html"), '<script type="module" crossorigin src="./assets/index-BPJkxH-9.js"></script><link rel="stylesheet" href="./assets/index-Ck2.css">');
 writeFileSync(join(dist, "assets", "index-BPJkxH-9.js"), "export const jour = 'dimanche';");
@@ -17,7 +17,7 @@ writeFileSync(join(dist, "assets", "index-BPJkxH-9.js"), "export const jour = 'd
 async function start(name: string, env: Record<string, string>) {
   const data = join(root, name);
   mkdirSync(data, { recursive: true });
-  const proc = Bun.spawn(["bun", "run", ...(env.CADRE_TEST_HA ? ["--preload", new URL("./lan.ts", import.meta.url).pathname] : []), new URL("../src/index.ts", import.meta.url).pathname], {
+  const proc = Bun.spawn(["bun", "run", ...(env.WALLFRAME_TEST_HA ? ["--preload", new URL("./lan.ts", import.meta.url).pathname] : []), new URL("../src/index.ts", import.meta.url).pathname], {
     env: { PATH: process.env.PATH, HOME: root, PORT: "0", DATA_DIR: data, DASHBOARD_DIR: dist, ...env }, stdout: "pipe", stderr: "pipe",
   });
   let log = "";
@@ -32,29 +32,29 @@ async function start(name: string, env: Record<string, string>) {
 type Running = Awaited<ReturnType<typeof start>>;
 
 const ha = fakeHomeAssistant();
-let cadre: Running, token = "";
+let wallframe: Running, token = "";
 const bodies: string[] = [];
-const call = async (path: string, init: RequestInit & { bearer?: string | null } = {}, to = cadre) => {
+const call = async (path: string, init: RequestInit & { bearer?: string | null } = {}, to = wallframe) => {
   const bearer = init.bearer === undefined ? token : init.bearer;
   const r = await fetch(to.url + path, { redirect: "manual", ...init, headers: { ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...init.headers } });
   const text = await r.clone().text();
   bodies.push(text, JSON.stringify([...r.headers]));
   return r;
 };
-const pair = (code: unknown, to = cadre) => call("/pair", { method: "POST", body: JSON.stringify({ code }), bearer: null }, to);
+const pair = (code: unknown, to = wallframe) => call("/pair", { method: "POST", body: JSON.stringify({ code }), bearer: null }, to);
 
-beforeAll(async () => { cadre = await start("maison", { HA_URL: ha.url, HA_TOKEN }); });
-afterAll(async () => { await cadre?.stop(); ha.stop(); rmSync(root, { recursive: true, force: true }); });
+beforeAll(async () => { wallframe = await start("maison", { HA_URL: ha.url, HA_TOKEN }); });
+afterAll(async () => { await wallframe?.stop(); ha.stop(); rmSync(root, { recursive: true, force: true }); });
 
 test("only HA_URL and HA_TOKEN are needed: the code of the log gives a token, and the token the house", async () => {
   expect((await call("/config")).status).toBe(401);
-  const wrong = await pair(cadre.code === "123456" ? "654321" : "123456");
+  const wrong = await pair(wallframe.code === "123456" ? "654321" : "123456");
   expect([wrong.status, await wrong.json()]).toEqual([403, { error: "wrong_code" }]);
-  const right = await pair(cadre.code);
+  const right = await pair(wallframe.code);
   expect(right.status).toBe(200);
   token = (await right.json()).token;
-  expect(token).toBe(readFileSync(join(cadre.data, "state/frame-token"), "utf8"));
-  expect(statSync(join(cadre.data, "state/frame-token")).mode & 0o777).toBe(0o600);
+  expect(token).toBe(readFileSync(join(wallframe.data, "state/frame-token"), "utf8"));
+  expect(statSync(join(wallframe.data, "state/frame-token")).mode & 0o777).toBe(0o600);
 
   const config = await (await call("/config")).json();
   expect(config.rooms).toEqual([{ name: "Salon", areas: ["salon"], temp: "sensor.air_salon_temperature", light: "light.salon" }]);
@@ -66,14 +66,14 @@ test("the page is open to everyone and names the server it comes from", async ()
   const home = await call("/", { bearer: null });
   expect([home.status, home.headers.get("location")]).toEqual([302, "/app/index.html"]);
   const page = await (await call("/app/index.html", { bearer: null })).text();
-  expect(page).toContain(`src="${cadre.url}/app/assets/index-BPJkxH-9.js"`);
-  expect(page).toContain(`href="${cadre.url}/app/assets/index-Ck2.css"`);
+  expect(page).toContain(`src="${wallframe.url}/app/assets/index-BPJkxH-9.js"`);
+  expect(page).toContain(`href="${wallframe.url}/app/assets/index-Ck2.css"`);
   expect((await call("/app/assets/index-BPJkxH-9.js", { bearer: null })).headers.get("cache-control")).toContain("immutable");
   expect(await (await call("/health", { bearer: null })).json()).toEqual({ ok: true });
 });
 
 test("config.json is read again when it changes, and a mistake in it keeps the previous one", async () => {
-  const file = join(cadre.data, "config.json");
+  const file = join(wallframe.data, "config.json");
   writeFileSync(file, JSON.stringify({ rooms: [{ name: "Séjour", areas: ["salon"] }], football: { name: "Real Madrid", teamId: "86" }, homelab: [{ id: "nas", label: "NAS", host: "192.0.2.20", port: 443 }] }));
   const config = await (await call("/config")).json();
   expect(config.rooms).toEqual([{ name: "Séjour", areas: ["salon"] }]);
@@ -83,22 +83,22 @@ test("config.json is read again when it changes, and a mistake in it keeps the p
 
   writeFileSync(file, '{\n  "rooms": [],\n  "weather": { "entity": "weather.vincennes" "place": "Vincennes" }\n}\n');
   expect((await (await call("/config")).json()).rooms[0].name).toBe("Séjour");
-  await cadre.until(/config\.json: line 3, column 46: "," or "}" is missing before this/);
+  await wallframe.until(/config\.json: line 3, column 46: "," or "}" is missing before this/);
   rmSync(file);
   expect((await (await call("/config")).json()).rooms[0].name).toBe("Salon");
 });
 
 test("a new code needs the token of the frame, and replaces the previous one", async () => {
   expect((await call("/pair/new", { method: "POST", bearer: null })).status).toBe(401);
-  expect((await call("/pair/new", { method: "POST", bearer: cadre.code })).status).toBe(401);
+  expect((await call("/pair/new", { method: "POST", bearer: wallframe.code })).status).toBe(401);
   expect((await call("/pair/new")).status).toBe(404);
-  expect((await pair(cadre.code)).status).toBe(200);
+  expect((await pair(wallframe.code)).status).toBe(200);
 
   const fresh = await call("/pair/new", { method: "POST" });
   const { code, validMinutes } = await fresh.json();
   expect([fresh.status, validMinutes]).toEqual([200, 15]);
   expect(code).toMatch(/^\d{6}$/);
-  if (code !== cadre.code) expect((await pair(cadre.code)).status).toBe(403);
+  if (code !== wallframe.code) expect((await pair(wallframe.code)).status).toBe(403);
   for (let i = 0; i < 5; i++) await pair("nope");
   const blocked = await pair(code);
   expect([blocked.status, await blocked.json()]).toEqual([429, { error: "too_many_attempts" }]);
@@ -124,12 +124,12 @@ test("a token refused by Home Assistant is not the fault of the screen", async (
   ha.control.token = "un-autre-jeton";
   const r = await call("/ha/api/calendars/calendar.famille");
   expect([r.status, await r.json()]).toEqual([502, { error: "home_assistant_refused" }]);
-  const s = screen(cadre.url);
+  const s = screen(wallframe.url);
   await s.next();
   s.send({ type: "auth", access_token: token });
   expect(await s.closed).toBe(1013);
   expect(s.received.join()).not.toContain("auth_invalid");
-  await cadre.until(/refuses the token of the server/);
+  await wallframe.until(/refuses the token of the server/);
   ha.control.token = HA_TOKEN;
 });
 
@@ -157,7 +157,7 @@ test("nothing else of Home Assistant can be reached", async () => {
 });
 
 test("the WebSocket is relayed both ways once the screen gave its token", async () => {
-  const s = screen(cadre.url);
+  const s = screen(wallframe.url);
   expect(await s.next()).toMatchObject({ type: "auth_required" });
   s.send({ type: "auth", access_token: token });
   expect(await s.next()).toEqual({ type: "auth_ok", ha_version: "2026.11.1" });
@@ -176,7 +176,7 @@ test("the WebSocket is relayed both ways once the screen gave its token", async 
 });
 
 test("a screen that leaves closes its connection to Home Assistant", async () => {
-  const before = ha.sockets.size, s = screen(cadre.url);
+  const before = ha.sockets.size, s = screen(wallframe.url);
   await s.next();
   s.send({ type: "auth", access_token: token });
   await s.next();
@@ -189,7 +189,7 @@ test("a screen that leaves closes its connection to Home Assistant", async () =>
 test("a wrong token, or anything before the token, never reaches Home Assistant", async () => {
   const before = ha.seen.ws.length;
   for (const first of [{ type: "auth", access_token: "mauvais" }, { type: "auth", access_token: HA_TOKEN }, { type: "auth" }, { id: 1, type: "get_states" }, null]) {
-    const s = screen(cadre.url);
+    const s = screen(wallframe.url);
     await s.next();
     s.send(first);
     expect(await s.next()).toMatchObject({ type: "auth_invalid" });
@@ -200,11 +200,11 @@ test("a wrong token, or anything before the token, never reaches Home Assistant"
 
 test("without Home Assistant the last known house is still there after a restart", async () => {
   const gone = fakeHomeAssistant();
-  const first = await start("panne", { HA_URL: gone.url, HA_TOKEN, CADRE_FRAME_TOKEN: "jeton-du-cadre" });
+  const first = await start("panne", { HA_URL: gone.url, HA_TOKEN, WALLFRAME_FRAME_TOKEN: "jeton-du-cadre" });
   expect((await (await call("/config", { bearer: "jeton-du-cadre" }, first)).json()).rooms).toHaveLength(1);
   await first.stop();
   gone.stop();
-  const second = await start("panne", { HA_URL: gone.url, HA_TOKEN, CADRE_FRAME_TOKEN: "jeton-du-cadre" });
+  const second = await start("panne", { HA_URL: gone.url, HA_TOKEN, WALLFRAME_FRAME_TOKEN: "jeton-du-cadre" });
   expect((await (await call("/config", { bearer: "jeton-du-cadre" }, second)).json()).rooms).toHaveLength(1);
   await second.until(/The last known house is used/);
   expect(existsSync(join(second.data, "state/frame-token"))).toBe(false);
@@ -213,7 +213,7 @@ test("without Home Assistant the last known house is still there after a restart
 });
 
 test("half of a Home Assistant is said, and FEATURES is followed", async () => {
-  const bare = await start("vide", { FEATURES: "dashboard, colis", HA_URL: "http://192.0.2.10:8123", HA_TOKEN: "", CADRE_FRAME_TOKEN: "jeton-du-cadre", CADRE_ORIGIN: "http://192.0.2.10:8123" });
+  const bare = await start("vide", { FEATURES: "dashboard, colis", HA_URL: "http://192.0.2.10:8123", HA_TOKEN: "", WALLFRAME_FRAME_TOKEN: "jeton-du-cadre", WALLFRAME_ORIGIN: "http://192.0.2.10:8123" });
   await bare.until(/HA_URL and HA_TOKEN go together/);
   const r = await call("/config", { bearer: "jeton-du-cadre" }, bare);
   expect((await r.json()).features.photos).toBe(false);
@@ -232,7 +232,7 @@ const sealed = async (to: Running, text: string) => seal((await read(to, "/setup
 
 test("a new server is set up from the screen: sign-in, language, features, and all of it survives a restart", async () => {
   const house = fakeHomeAssistant();
-  const env = { CADRE_FRAME_TOKEN: FRAME, CADRE_TEST_HA: house.url }, address = "http://192.0.2.10:8123";
+  const env = { WALLFRAME_FRAME_TOKEN: FRAME, WALLFRAME_TEST_HA: house.url }, address = "http://192.0.2.10:8123";
   let frame = await start("neuf", env);
   expect(await read(frame, "/config")).toMatchObject({ setup: true, features: { metro: false } });
   expect((await call("/setup", { bearer: null }, frame)).status).toBe(401);
@@ -284,7 +284,7 @@ test("a new server is set up from the screen: sign-in, language, features, and a
 });
 
 test("a stored Proxmox token is not sent to an address typed later", async () => {
-  const frame = await start("proxmox", { CADRE_FRAME_TOKEN: FRAME });
+  const frame = await start("proxmox", { WALLFRAME_FRAME_TOKEN: FRAME });
   expect(await post(frame, "/setup/feature", { id: "proxmox", on: true, values: { hosts: "192.0.2.66" } })).toEqual([400, { error: "token_needed" }]);
   expect(await post(frame, "/setup/feature", { id: "proxmox", on: true, values: { hosts: "192.0.2.20" }, sealed: await sealed(frame, "mot-de-passe") })).toEqual([400, { error: "bad_proxmox_token" }]);
   await frame.stop();
@@ -302,6 +302,6 @@ test("HA_TOKEN is in no answer, no message and no log", () => {
   expect(bodies.length).toBeGreaterThan(50);
   expect(bodies.join("\n")).not.toContain(HA_TOKEN);
   expect(bodies.join("\n")).not.toContain(NEW_TOKEN);
-  expect(cadre.log()).not.toContain(HA_TOKEN);
-  expect(cadre.log()).not.toContain(token);
+  expect(wallframe.log()).not.toContain(HA_TOKEN);
+  expect(wallframe.log()).not.toContain(token);
 });

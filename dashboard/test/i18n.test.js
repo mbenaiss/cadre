@@ -14,7 +14,7 @@ test('the page loads again only for another language that could be kept', () => 
   globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } };
   expect([undefined, null, '', LANG].map(keepLanguage)).toEqual([false, false, false, false]);
   expect(keepLanguage(other)).toBe(true);
-  expect(kept.get('cadre.language')).toBe(other);
+  expect(kept.get('wallframe.language')).toBe(other);
   // Without storage, loading again would change nothing, for ever.
   globalThis.localStorage = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
   expect(keepLanguage(other)).toBe(false);

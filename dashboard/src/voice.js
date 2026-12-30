@@ -2,8 +2,8 @@ import { HA_URL, token } from './ha.js';
 import { STT } from './config.js';
 import { LOCALE, tr } from './i18n.js';
 
-// Native capture in the kiosk (window.CadreKiosk) + Home Assistant speech-to-text.
-const K = () => window.CadreKiosk;
+// Native capture in the kiosk (window.WallframeKiosk) + Home Assistant speech-to-text.
+const K = () => window.WallframeKiosk;
 
 // Many frames have no wired microphone: speech stays off until the config names a service.
 export const voiceAvailable = () => !!(STT && K() && K().startListening);

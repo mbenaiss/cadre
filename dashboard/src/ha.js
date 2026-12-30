@@ -6,13 +6,13 @@ import { tr } from './i18n.js';
 // The page can be injected into a document from another origin: the server is where this script comes from.
 export const API_URL = import.meta.env.PROD ? new URL(import.meta.url).origin : location.origin;
 
-const HUB_TOKEN = 'cadre.hubToken', REFUSED = 'cadre.hubTokenRefused';
+const HUB_TOKEN = 'wallframe.hubToken', REFUSED = 'wallframe.hubTokenRefused';
 const stored = (key) => { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } };
 const store = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* storage disabled: kept in memory */ } };
 
 // Outside the kiosk there is no bridge, and the current app has no token methods.
 function bridge(name) {
-  try { return String((window.CadreKiosk && window.CadreKiosk[name] && window.CadreKiosk[name]()) || ''); } catch (e) { return ''; }
+  try { return String((window.WallframeKiosk && window.WallframeKiosk[name] && window.WallframeKiosk[name]()) || ''); } catch (e) { return ''; }
 }
 
 let paired = '';

@@ -1,7 +1,7 @@
 // Every text of the interface is written twice, side by side: tr('Lights', 'Lumières').
 // The language is fixed for the life of the page, so texts can also be module constants. It comes from the server
 // (« language » in /config); before the first answer, from the browser.
-const KEY = 'cadre.language';
+const KEY = 'wallframe.language';
 const pick = (v) => (/^fr/i.test(v || '') ? 'fr' : v ? 'en' : '');
 
 function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }

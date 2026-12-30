@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const dir = mkdtempSync(join(tmpdir(), "cadre-photos-"));
+const dir = mkdtempSync(join(tmpdir(), "wallframe-photos-"));
 process.env.PHOTOS_DIR = join(dir, "photos");
 process.env.PHOTOS_CACHE = join(dir, "cache");
 const { cover, listPhotos, photoFile } = await import("./photos.ts");

@@ -5,7 +5,7 @@ import { gcm } from '@noble/ciphers/aes.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
-const INFO = new TextEncoder().encode('cadre-icloud-login-v1');
+const INFO = new TextEncoder().encode('wallframe-icloud-login-v1');
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 

@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# The `cadre` command, installed into ~/.local/bin by install.sh. It drives Docker and nothing else: every setting is on
-# the frame. Written for bash 3.2 (macOS).
+# The `wallframe` command, installed into ~/.local/bin by install.sh. It drives Docker and nothing else: every setting
+# is on the frame. Written for bash 3.2 (macOS).
 set -euo pipefail
 
 # install.sh writes the real values on these two lines.
-default_home="$HOME/cadre"
-source_url="https://raw.githubusercontent.com/mbenaiss/cadre/main"
+default_home="$HOME/wallframe"
+source_url="https://raw.githubusercontent.com/mbenaiss/wallframe/main"
 
-CADRE_HOME="${CADRE_HOME:-$default_home}"
-source_url="${CADRE_SOURCE_URL:-$source_url}"
+WALLFRAME_HOME="${WALLFRAME_HOME:-$default_home}"
+source_url="${WALLFRAME_SOURCE_URL:-$source_url}"
 # Compose prefers the variables of the shell to the ones of .env: a TZ exported by the shell would win.
-unset HA_URL HA_TOKEN TZ CADRE_PORT CADRE_USER CADRE_IMAGE CADRE_FRAME_TOKEN CADRE_ORIGIN FEATURES IDFM_PRIM_KEY PVE_TOKEN
+unset HA_URL HA_TOKEN TZ WALLFRAME_PORT WALLFRAME_USER WALLFRAME_IMAGE WALLFRAME_FRAME_TOKEN WALLFRAME_ORIGIN FEATURES IDFM_PRIM_KEY PVE_TOKEN
 
-lang="${CADRE_LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+lang="${WALLFRAME_LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
 case "$lang" in [fF][rR]*) lang=fr ;; *) lang=en ;; esac
 tr_() { if [[ "$lang" == fr ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 say() { printf '%s\n' "$(tr_ "$1" "$2")"; }
-die() { printf 'cadre: %s\n' "$(tr_ "$1" "$2")" >&2; exit 1; }
+die() { printf 'wallframe: %s\n' "$(tr_ "$1" "$2")" >&2; exit 1; }
 
 usage() {
-  say "  cadre pair        connect a screen
-  cadre update      latest version
-  cadre restart
-  cadre logs
-  cadre uninstall   keeps your data; --purge deletes it" \
-    "  cadre pair        connecter un écran
-  cadre update      dernière version
-  cadre restart     redémarrer
-  cadre logs        journal
-  cadre uninstall   garde tes données ; --purge les supprime"
+  say "  wallframe pair        connect a screen
+  wallframe update      latest version
+  wallframe restart
+  wallframe logs
+  wallframe uninstall   keeps your data; --purge deletes it" \
+    "  wallframe pair        connecter un écran
+  wallframe update      dernière version
+  wallframe restart     redémarrer
+  wallframe logs        journal
+  wallframe uninstall   garde tes données ; --purge les supprime"
 }
 
 need_docker() {
@@ -42,21 +42,21 @@ need_docker() {
 }
 
 need_install() {
-  [[ -f "$CADRE_HOME/compose.yml" && -f "$CADRE_HOME/.env" ]] ||
-    die "nothing is installed in $CADRE_HOME: run the install command (or set CADRE_HOME)" "rien n'est installé dans $CADRE_HOME : lance la commande d'installation (ou indique CADRE_HOME)"
+  [[ -f "$WALLFRAME_HOME/compose.yml" && -f "$WALLFRAME_HOME/.env" ]] ||
+    die "nothing is installed in $WALLFRAME_HOME: run the install command (or set WALLFRAME_HOME)" "rien n'est installé dans $WALLFRAME_HOME : lance la commande d'installation (ou indique WALLFRAME_HOME)"
 }
 
-compose() { (cd "$CADRE_HOME" && docker compose "$@"); }
+compose() { (cd "$WALLFRAME_HOME" && docker compose "$@"); }
 
-setting() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$CADRE_HOME/.env" 2>/dev/null | tail -n 1 | tr -d "\"'\r"; }
+setting() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$WALLFRAME_HOME/.env" 2>/dev/null | tail -n 1 | tr -d "\"'\r"; }
 
-port() { local n; n="$(setting CADRE_PORT)" || true; printf '%s' "${n:-8787}"; }
+port() { local n; n="$(setting WALLFRAME_PORT)" || true; printf '%s' "${n:-8787}"; }
 
 image() {
   local name
   # Only the names: the whole output of this command would show the secrets of .env.
   name="$(compose config --images 2>/dev/null | head -n 1)" || true
-  printf '%s' "${name:-ghcr.io/mbenaiss/cadre:latest}"
+  printf '%s' "${name:-ghcr.io/mbenaiss/wallframe:latest}"
 }
 
 ipv4() { grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' | grep -v '^127\.' | head -n 1; }
@@ -78,8 +78,8 @@ answers() { curl -fsS -m 3 "http://127.0.0.1:$(port)/health" 2>/dev/null; }
 start() {
   local log i
   # Made here, else docker makes it and it belongs to root.
-  mkdir -p "$CADRE_HOME/data"
-  log="$(compose up -d "$@" 2>&1)" || { printf '%s\n' "$log" >&2; die "docker could not start the server. If the port is taken, change CADRE_PORT in $CADRE_HOME/.env" "docker n'a pas pu démarrer le serveur. Si le port est pris, change CADRE_PORT dans $CADRE_HOME/.env"; }
+  mkdir -p "$WALLFRAME_HOME/data"
+  log="$(compose up -d "$@" 2>&1)" || { printf '%s\n' "$log" >&2; die "docker could not start the server. If the port is taken, change WALLFRAME_PORT in $WALLFRAME_HOME/.env" "docker n'a pas pu démarrer le serveur. Si le port est pris, change WALLFRAME_PORT dans $WALLFRAME_HOME/.env"; }
   for ((i = 0; i < 60; i++)); do answers >/dev/null && return 0; sleep 0.5; done
   compose logs --tail 20 >&2 || true
   die "the server does not answer: the reason is above" "le serveur ne répond pas : la raison est ci-dessus"
@@ -89,9 +89,9 @@ cmd_status() {
   local health version
   if health="$(answers)"; then
     version="$(printf '%s' "$health" | sed -n 's/.*"version":"\([^"]*\)".*/ \1/p')"
-    printf 'Cadre%s  %s\n\n' "$version" "$(address)"
+    printf 'Wallframe%s  %s\n\n' "$version" "$(address)"
   else
-    say "Cadre is stopped. Start it with: cadre restart" "Cadre est arrêté. Pour le démarrer : cadre restart"
+    say "Wallframe is stopped. Start it with: wallframe restart" "Wallframe est arrêté. Pour le démarrer : wallframe restart"
     printf '\n'
   fi
   usage
@@ -99,7 +99,7 @@ cmd_status() {
 
 cmd_pair() {
   local code
-  code="$(compose exec -T cadre bun src/pair.ts)" || die "the server does not answer: cadre restart" "le serveur ne répond pas : cadre restart"
+  code="$(compose exec -T wallframe bun src/pair.ts)" || die "the server does not answer: wallframe restart" "le serveur ne répond pas : wallframe restart"
   printf '\n  %s   %s\n' "$(tr_ "On the screen" "Sur l'écran")" "$(address)"
   printf '  %s   %s %s   %s\n\n' "$(tr_ "Code         " "Code       ")" "${code:0:3}" "${code:3}" "(15 min)"
 }
@@ -110,7 +110,7 @@ cmd_update() {
   local file code=0
   file="$(mktemp)"
   curl -fsSL "$source_url/install.sh" -o "$file" || { rm -f "$file"; die "cannot download $source_url/install.sh" "impossible de télécharger $source_url/install.sh"; }
-  CADRE_LANGUAGE="$lang" CADRE_SOURCE_URL="$source_url" bash "$file" --yes --dir "$CADRE_HOME" ${1+"$@"} || code=$?
+  WALLFRAME_LANGUAGE="$lang" WALLFRAME_SOURCE_URL="$source_url" bash "$file" --yes --dir "$WALLFRAME_HOME" ${1+"$@"} || code=$?
   rm -f "$file"
   return "$code"
 }
@@ -137,35 +137,35 @@ cmd_uninstall() {
     shift
   done
   if [[ "$purge" == 1 ]]; then
-    say "This removes Cadre and DELETES $CADRE_HOME for good: settings, keys, photos, iCloud session." "Ceci retire Cadre et SUPPRIME définitivement $CADRE_HOME : réglages, clés, photos, session iCloud."
+    say "This removes Wallframe and DELETES $WALLFRAME_HOME for good: settings, keys, photos, iCloud session." "Ceci retire Wallframe et SUPPRIME définitivement $WALLFRAME_HOME : réglages, clés, photos, session iCloud."
     confirm "$(tr_ "Type delete to go on:" "Tape supprimer pour continuer :")" "$(tr_ delete supprimer)" || die "nothing was changed" "rien n'a été changé"
   else
-    say "This removes Cadre and keeps your data in $CADRE_HOME." "Ceci retire Cadre et garde tes données dans $CADRE_HOME."
+    say "This removes Wallframe and keeps your data in $WALLFRAME_HOME." "Ceci retire Wallframe et garde tes données dans $WALLFRAME_HOME."
     confirm "$(tr_ "Go ahead? [y/N]" "Continuer ? [o/N]")" "$(tr_ y o)" "$(tr_ Y O)" || die "nothing was changed" "rien n'a été changé"
   fi
 
   docker info >/dev/null 2>&1 || has_docker=0
-  if [[ -f "$CADRE_HOME/compose.yml" && -f "$CADRE_HOME/.env" ]]; then
+  if [[ -f "$WALLFRAME_HOME/compose.yml" && -f "$WALLFRAME_HOME/.env" ]]; then
     [[ "$has_docker" == 1 ]] || die "docker is not running, and the container cannot be removed without it: start it, then try again" "docker n'est pas démarré, et le conteneur ne peut pas être retiré sans lui : lance-le, puis réessaie"
     name="$(image)"
     compose down >/dev/null 2>&1 || die "docker could not remove the container" "docker n'a pas pu retirer le conteneur"
   fi
   if [[ "$purge" == 1 ]]; then purge_home "$name"; fi
   [[ -z "$name" ]] || docker image rm "$name" >/dev/null 2>&1 || true
-  rm -f "$HOME/.local/bin/cadre"
+  rm -f "$HOME/.local/bin/wallframe"
   say "Done." "C'est fait."
 }
 
 # Deletes what was installed, and nothing that someone else may have put in the folder.
 purge_home() {
-  [[ -d "$CADRE_HOME" ]] || return 0
-  if ! rm -rf "$CADRE_HOME/data" 2>/dev/null; then
+  [[ -d "$WALLFRAME_HOME" ]] || return 0
+  if ! rm -rf "$WALLFRAME_HOME/data" 2>/dev/null; then
     # Files of a server that ran as root.
-    [[ -n "$1" ]] && docker run --rm --user 0:0 -v "$CADRE_HOME:/cadre" "$1" rm -rf /cadre/data
-    rm -rf "$CADRE_HOME/data" || die "$CADRE_HOME/data could not be deleted" "$CADRE_HOME/data n'a pas pu être supprimé"
+    [[ -n "$1" ]] && docker run --rm --user 0:0 -v "$WALLFRAME_HOME:/wallframe" "$1" rm -rf /wallframe/data
+    rm -rf "$WALLFRAME_HOME/data" || die "$WALLFRAME_HOME/data could not be deleted" "$WALLFRAME_HOME/data n'a pas pu être supprimé"
   fi
-  rm -f "$CADRE_HOME/.env" "$CADRE_HOME/compose.yml" "$CADRE_HOME/compose.yml.bak"
-  rmdir "$CADRE_HOME" 2>/dev/null || say "$CADRE_HOME holds other files: they stay." "$CADRE_HOME contient d'autres fichiers : ils restent."
+  rm -f "$WALLFRAME_HOME/.env" "$WALLFRAME_HOME/compose.yml" "$WALLFRAME_HOME/compose.yml.bak"
+  rmdir "$WALLFRAME_HOME" 2>/dev/null || say "$WALLFRAME_HOME holds other files: they stay." "$WALLFRAME_HOME contient d'autres fichiers : ils restent."
 }
 
 main() {
@@ -177,14 +177,14 @@ main() {
     uninstall) cmd_uninstall "$@"; return ;;
     update) cmd_update "$@"; return ;;
     status | pair | restart | logs) ;;
-    *) printf 'cadre: %s\n\n' "$(tr_ "unknown command $command" "commande inconnue : $command")" >&2; usage >&2; return 2 ;;
+    *) printf 'wallframe: %s\n\n' "$(tr_ "unknown command $command" "commande inconnue : $command")" >&2; usage >&2; return 2 ;;
   esac
   need_docker
   need_install
   case "$command" in
     status) cmd_status ;;
     pair) cmd_pair ;;
-    restart) start --force-recreate; say "Cadre is running." "Cadre est démarré." ;;
+    restart) start --force-recreate; say "Wallframe is running." "Wallframe est démarré." ;;
     logs) cmd_logs ;;
   esac
 }

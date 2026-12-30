@@ -1,4 +1,4 @@
-package io.github.mbenaiss.cadre;
+package io.github.mbenaiss.wallframe;
 
 import android.content.Context;
 import android.graphics.Typeface;
@@ -64,7 +64,7 @@ final class SetupScreen extends ScrollView {
     page.setPadding(dp(24), Math.max(dp(16), screenHeight / 16), dp(24), dp(24));
     int width = Math.min(dp(520), getResources().getDisplayMetrics().widthPixels - dp(48));
 
-    TextView title = text("Cadre", 30, TEXT);
+    TextView title = text("Wallframe", 30, TEXT);
     title.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
     page.addView(title, row(width, 0));
     page.addView(text(tr("Server address", "Adresse du serveur"), 18, MUTED), row(width, 8));
@@ -156,9 +156,9 @@ final class SetupScreen extends ScrollView {
     }).start();
   }
 
-  /** Returns null when GET /health answers like a Cadre server, otherwise what to tell the user. */
+  /** Returns null when GET /health answers like a Wallframe server, otherwise what to tell the user. */
   private static String check(String origin) {
-    String notCadre = tr("This is not a Cadre server. Check the address and the port.", "Ce n’est pas un serveur Cadre. Vérifie l’adresse et le port.");
+    String notWallframe = tr("This is not a Wallframe server. Check the address and the port.", "Ce n’est pas un serveur Wallframe. Vérifie l’adresse et le port.");
     HttpURLConnection c = null;
     try {
       c = (HttpURLConnection) new URL(origin + "/health").openConnection();
@@ -166,16 +166,16 @@ final class SetupScreen extends ScrollView {
       c.setReadTimeout(TIMEOUT_MS);
       c.setInstanceFollowRedirects(false);
       c.setUseCaches(false);
-      if (c.getResponseCode() != 200) return notCadre;
+      if (c.getResponseCode() != 200) return notWallframe;
       byte[] buf = new byte[1024];
       int length = 0;
       try (InputStream in = c.getInputStream()) {
         int n;
         while (length < buf.length && (n = in.read(buf, length, buf.length - length)) > 0) length += n;
       }
-      return new JSONObject(new String(buf, 0, length, "UTF-8")).optBoolean("ok") ? null : notCadre;
+      return new JSONObject(new String(buf, 0, length, "UTF-8")).optBoolean("ok") ? null : notWallframe;
     } catch (JSONException e) {
-      return notCadre;
+      return notWallframe;
     } catch (SSLException e) {
       return tr("HTTPS refused: this device does not know the certificate, or the server uses http.", "Connexion HTTPS refusée : certificat non reconnu par cet appareil, ou serveur en http.");
     } catch (IOException | RuntimeException e) {

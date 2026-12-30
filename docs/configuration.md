@@ -2,10 +2,11 @@
 
 [Français](configuration.fr.md)
 
-Home Assistant, the language and the optional features are set on the screen, in **Settings**. This file is for the rest.
+Home Assistant, the language and the optional features are set on the screen, in **Settings**. This file is for the
+rest.
 
-The server reads your home from Home Assistant every five minutes. `data/config.json` corrects or completes what it found:
-every setting is optional, and a file with one line is enough.
+The server reads your home from Home Assistant every five minutes. `data/config.json` corrects or completes what it
+found: every setting is optional, and a file with one line is enough.
 
 ```json
 { "rooms": [{ "name": "Living room", "areas": ["living_room"] }], "vacuum": null }
@@ -14,8 +15,8 @@ every setting is optional, and a file with one line is enough.
 - An object is merged with what was found, key by key.
 - A list replaces the one that was found: copy the current one from `data/state/discovered.json`, then edit it.
 - `null` hides a block: `"vacuum": null`.
-- The file is read again when it changes, without a restart, and the screens follow within two minutes. A mistake keeps the
-  previous settings in use; `cadre logs` says where it is.
+- The file is read again when it changes, without a restart, and the screens follow within two minutes. A mistake keeps
+  the previous settings in use; `wallframe logs` says where it is.
 
 [config.example.json](../config.example.json) shows every setting with realistic values.
 

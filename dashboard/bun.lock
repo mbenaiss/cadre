@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "cadre",
+      "name": "wallframe",
       "dependencies": {
         "@fontsource-variable/archivo": "^5.2.6",
         "@fontsource/instrument-serif": "^5.2.6",

@@ -12,7 +12,7 @@ import { chooseHome, signInResult } from './setup.js';
 import { kiosk, onSettings, resolvedTheme, settings } from './settings.js';
 import { BUNDLE, bundleOf } from './version.js';
 
-const CONFIG = 'cadre.config';
+const CONFIG = 'wallframe.config';
 const CHECK_MS = 2 * 60 * 1000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reload = () => location.replace(location.pathname + '?t=' + Date.now());
@@ -129,7 +129,7 @@ async function boot() {
   connection();
   ha.connect();
   keepUnlocked();
-  window.CadreReady = true;
+  window.WallframeReady = true;
   watchUpdates(config);
   if (signedIn === 'done') toast(tr('Home Assistant is connected', 'Home Assistant est connecté'), { icon: 'home' });
   if (!paired) askAgain();

@@ -15,14 +15,14 @@ case "$1 \${2:-}" in
   "compose version") exit 0 ;;
   "compose pull") [[ -f "$FAKE_DIR/no-registry" ]] && exit 1; exit 0 ;;
   "compose config")
-    image="$(sed -n 's/^CADRE_IMAGE=//p' .env)"
-    [[ -n "$image" ]] && grep -q CADRE_IMAGE compose.yml && echo "$image" || echo "ghcr.io/mbenaiss/cadre:latest" ;;
+    image="$(sed -n 's/^WALLFRAME_IMAGE=//p' .env)"
+    [[ -n "$image" ]] && grep -q WALLFRAME_IMAGE compose.yml && echo "$image" || echo "ghcr.io/mbenaiss/wallframe:latest" ;;
   "compose up")
     [[ -f "$FAKE_DIR/port-taken" ]] && { echo "Bind for 0.0.0.0:8787 failed: port is already allocated" >&2; exit 1; }
-    echo running >"$state"; echo "Container cadre Started" >&2 ;;
+    echo running >"$state"; echo "Container wallframe Started" >&2 ;;
   "compose exec") [[ -f "$state" ]] && echo 042917 || exit 1 ;;
   "compose down") rm -f "$state" ;;
-  "compose logs") echo "Cadre listens on port 8787" ;;
+  "compose logs") echo "Wallframe listens on port 8787" ;;
   "image inspect") [[ "$*" == *-f* ]] && echo "1.4.0"; exit 0 ;;
   "image rm") exit 0 ;;
   *) exit 1 ;;
@@ -41,10 +41,10 @@ function freePort(): number {
 
 /** An empty computer: its own home, a fake docker, and names that resolve without touching the network. */
 export class Computer {
-  readonly dir = realpathSync(mkdtempSync(join(tmpdir(), "cadre-cli-")));
+  readonly dir = realpathSync(mkdtempSync(join(tmpdir(), "wallframe-cli-")));
   readonly home = join(this.dir, "home");
-  readonly cadre = join(this.home, "cadre");
-  readonly bin = join(this.home, ".local/bin/cadre");
+  readonly wallframe = join(this.home, "wallframe");
+  readonly bin = join(this.home, ".local/bin/wallframe");
   /** Free here: the installer looks for a port that nothing uses, and 8787 may be taken by a real frame. */
   readonly port = freePort();
   readonly address = `http://192.0.2.30:${this.port}`;
@@ -67,8 +67,8 @@ export class Computer {
     this.command("sleep", "#!/bin/bash\n");
     this.command("sudo", `#!/bin/bash\nprintf '%s\\n' "sudo $*" >>"$FAKE_DIR/log"\n`);
     this.env = {
-      HOME: this.home, PATH: `${this.dir}/bin`, CADRE_INSTALL_PORT: String(this.port), LANG: "en_US.UTF-8", TERM: "xterm", NO_COLOR: "1", SHELL: "/bin/zsh",
-      CADRE_SOURCE_URL: `file://${this.source()}`, FAKE_DIR: this.dir,
+      HOME: this.home, PATH: `${this.dir}/bin`, WALLFRAME_INSTALL_PORT: String(this.port), LANG: "en_US.UTF-8", TERM: "xterm", NO_COLOR: "1", SHELL: "/bin/zsh",
+      WALLFRAME_SOURCE_URL: `file://${this.source()}`, FAKE_DIR: this.dir,
     };
   }
 
@@ -77,9 +77,9 @@ export class Computer {
     const dir = join(this.dir, "source");
     if (existsSync(dir)) return dir;
     mkdirSync(join(dir, "cli"), { recursive: true });
-    writeFileSync(join(dir, "cli/cadre"), readFileSync(join(REPO, "cli/cadre")));
+    writeFileSync(join(dir, "cli/wallframe"), readFileSync(join(REPO, "cli/wallframe")));
     writeFileSync(join(dir, "install.sh"), readFileSync(join(REPO, "install.sh")));
-    writeFileSync(join(dir, "compose.yml"), "services:\n  cadre:\n    image: ghcr.io/mbenaiss/cadre:latest\n    env_file: .env\n");
+    writeFileSync(join(dir, "compose.yml"), "services:\n  wallframe:\n    image: ghcr.io/mbenaiss/wallframe:latest\n    env_file: .env\n");
     return dir;
   }
 
@@ -90,7 +90,7 @@ export class Computer {
   remove(name: string) { rmSync(join(this.dir, "bin", name)); }
   flag(name: string) { writeFileSync(join(this.dir, name), ""); }
   get log() { const f = join(this.dir, "log"); return existsSync(f) ? readFileSync(f, "utf8") : ""; }
-  read(path: string) { return readFileSync(join(this.cadre, path), "utf8"); }
+  read(path: string) { return readFileSync(join(this.wallframe, path), "utf8"); }
 
   /** Runs a script with the bash of macOS and no terminal at all, as a scheduled task would. */
   async run(script: string, args: string[], options: { stdin?: string; env?: Record<string, string> } = {}) {

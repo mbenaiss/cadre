@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { HomeConfig, type Json, check, merge, publicConfig } from "./config.ts";
 import { features } from "./features.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "cadre-config-"));
+const dir = mkdtempSync(join(tmpdir(), "wallframe-config-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const example = await Bun.file(new URL("../../config.example.json", import.meta.url)).json();
 

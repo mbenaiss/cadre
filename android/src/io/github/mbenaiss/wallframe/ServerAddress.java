@@ -1,4 +1,4 @@
-package io.github.mbenaiss.cadre;
+package io.github.mbenaiss.wallframe;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URI;

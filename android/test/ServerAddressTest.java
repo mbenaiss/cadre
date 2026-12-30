@@ -1,4 +1,4 @@
-package io.github.mbenaiss.cadre;
+package io.github.mbenaiss.wallframe;
 
 import java.util.Objects;
 
@@ -10,12 +10,12 @@ public class ServerAddressTest {
     parses("192.0.2.10", "http://192.0.2.10:8787");
     parses("192.0.2.10:8123", "http://192.0.2.10:8123");
     parses("  192.0.2.10:8787  ", "http://192.0.2.10:8787");
-    parses("cadre.local", "http://cadre.local:8787");
-    parses("cadre.local:9000", "http://cadre.local:9000");
+    parses("wallframe.local", "http://wallframe.local:8787");
+    parses("wallframe.local:9000", "http://wallframe.local:9000");
     parses("http://192.0.2.10", "http://192.0.2.10:8787");
-    parses("HTTP://Cadre.Local:8787/", "http://cadre.local:8787");
-    parses("https://cadre.example.org", "https://cadre.example.org:443");
-    parses("https://cadre.example.org:443", "https://cadre.example.org:443");
+    parses("HTTP://Wallframe.Local:8787/", "http://wallframe.local:8787");
+    parses("https://wallframe.example.org", "https://wallframe.example.org:443");
+    parses("https://wallframe.example.org:443", "https://wallframe.example.org:443");
     parses("http://192.0.2.10:8787/app/index.html", "http://192.0.2.10:8787");
     parses("[2001:db8::10]:8787", "http://[2001:db8::10]:8787");
     for (String bad : new String[] {null, "", "   ", "http://", "ftp://192.0.2.10", "192.0.2.10:0", "192.0.2.10:99999",
@@ -40,9 +40,9 @@ public class ServerAddressTest {
     same("", origin, false);
     same(null, origin, false);
     same("http://192.0.2.10:8787/", null, false);
-    same("http://cadre.local/app/", "http://cadre.local:80", true);
-    same("https://cadre.example.org/", "https://cadre.example.org:443", true);
-    same("https://cadre.example.org.evil.example/", "https://cadre.example.org:443", false);
+    same("http://wallframe.local/app/", "http://wallframe.local:80", true);
+    same("https://wallframe.example.org/", "https://wallframe.example.org:443", true);
+    same("https://wallframe.example.org.evil.example/", "https://wallframe.example.org:443", false);
 
     String back = "&redirect_uri=http%3A%2F%2F192.0.2.10%3A8787%2Fsetup%2Fhome%2Fback&state=k3f9";
     signIn("http://192.0.2.20:8123/auth/authorize?response_type=code" + back, origin, true);

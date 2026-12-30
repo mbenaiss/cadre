@@ -24,7 +24,7 @@ export function prepareData(): boolean {
   } catch (e) {
     const user = `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`;
     console.error(`${DATA_DIR} cannot be written (${(e as Error).message}). Nothing will be kept after a restart, pairing included. ` +
-      `Give the folder to the user of the server: sudo chown -R ${user} <folder>, or set CADRE_USER in .env to the owner of the folder.`);
+      `Give the folder to the user of the server: sudo chown -R ${user} <folder>, or set WALLFRAME_USER in .env to the owner of the folder.`);
     return false;
   }
 }

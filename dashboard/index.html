@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=1280, initial-scale=1, user-scalable=no">
-  <title>Cadre</title>
+  <title>Wallframe</title>
 </head>
 <body>
   <div class="stage is-boot" id="stage" data-mode="day">
@@ -44,14 +44,14 @@
         document.body.innerHTML = '<div style="padding:90px 80px;background:#f2ede4;color:#2b2622;font:26px/1.5 sans-serif;height:800px">'
           + '<h1 style="font-size:42px;margin:0 0 24px">' + (fr ? 'Moteur web trop ancien' : 'Web engine too old') + '</h1><p>'
           + (fr ? 'Cet appareil affiche les pages avec la version ' + found[1] + ' de son moteur web. Le cadre demande la version 106 ou plus.'
-            : 'This device shows pages with version ' + found[1] + ' of its web engine. Cadre needs version 106 or later.') + '</p><p>'
+            : 'This device shows pages with version ' + found[1] + ' of its web engine. Wallframe needs version 106 or later.') + '</p><p>'
           + (fr ? 'Mets à jour « Android System WebView » (ou Chrome) dans le Play Store, puis redémarre l’appareil.'
             : 'Update "Android System WebView" (or Chrome) in the Play Store, then restart the device.') + '</p></div>';
       }
       if (tooOld && !('noModule' in document.createElement('script'))) { explain(); return; }
       // Wall display self-healing: reload until the bundle starts (network blip at boot).
       setTimeout(function () {
-        if (window.CadreReady) return;
+        if (window.WallframeReady) return;
         if (!tooOld) { location.reload(); return; }
         explain();
         setTimeout(function () { location.reload(); }, 60000);

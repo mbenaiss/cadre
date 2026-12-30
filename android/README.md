@@ -1,18 +1,18 @@
-# Cadre for Android
+# Wallframe for Android
 
 [Français](README.fr.md)
 
-A small kiosk app that shows your Cadre dashboard on a wall tablet or a photo frame running Android 6 or later.
+A small kiosk app that shows your Wallframe dashboard on a wall tablet or a photo frame running Android 6 or later.
 One APK for everyone: the server address is typed on the device, nothing has to be rebuilt.
 
 ## Install
 
-1. Start the Cadre server and note its address.
-2. Copy `cadre.apk` to the device (download it in its browser, or use a USB stick or an SD card) and open it.
-   Android asks you to allow installing from this source. With a cable, `adb install -r cadre.apk` works too.
-3. Open Cadre, type the server address (for example `192.168.1.10:8787`) and tap **Continue**.
+1. Start the Wallframe server and note its address.
+2. Copy `wallframe.apk` to the device (download it in its browser, or use a USB stick or an SD card) and open it.
+   Android asks you to allow installing from this source. With a cable, `adb install -r wallframe.apk` works too.
+3. Open Wallframe, type the server address (for example `192.168.1.10:8787`) and tap **Continue**.
    `http://` and port `8787` are added when missing. An `https://` address without a port uses 443.
-4. Type the 6-digit code shown at the end of the installation, or by `cadre pair` on the server.
+4. Type the 6-digit code shown at the end of the installation, or by `wallframe pair` on the server.
 
 The app follows the language of the device, English or French.
 
@@ -24,14 +24,14 @@ HTTPS certificates: use `http://` on your local network.
 
 ## Make it the home app
 
-In Android settings, open Apps, then Default apps, then Home app, and choose Cadre (the menu names vary).
-Cadre then starts with the device. Hold two fingers still on the screen for 1.5 seconds to get back to Android settings.
+In Android settings, open Apps, then Default apps, then Home app, and choose Wallframe (the menu names vary). Wallframe
+then starts with the device. Hold two fingers still on the screen for 1.5 seconds to get back to Android settings.
 
 ## Change server
 
-- The page can open the address screen with `window.CadreKiosk.openSetup()`.
+- The page can open the address screen with `window.WallframeKiosk.openSetup()`.
 - When the server cannot be reached, a **Change the server address** button appears after a few attempts.
-- If another web page answers at the old address, clear the app storage in Android settings and open Cadre again.
+- If another web page answers at the old address, clear the app storage in Android settings and open Wallframe again.
 
 ## Build
 
@@ -39,15 +39,15 @@ Needs JDK 17, Android build-tools 34 and platform 34. No Gradle, no library.
 
 ```sh
 ./test.sh                    # address parsing and origin checks
-./build.sh                   # build/cadre.apk, signed with the Android debug key
-VERSION=1.2.0 KEYSTORE=release.jks KEYSTORE_ALIAS=cadre KEYSTORE_PASSWORD_FILE=pass.txt ./build.sh
+./build.sh                   # build/wallframe.apk, signed with the Android debug key
+VERSION=1.2.0 KEYSTORE=release.jks KEYSTORE_ALIAS=wallframe KEYSTORE_PASSWORD_FILE=pass.txt ./build.sh
 ```
 
 Keep the release keystore safe: Android only installs an update signed with the same key as the installed app.
 
 ## Page bridge
 
-The dashboard finds `window.CadreKiosk` inside the app: `openSetup()`, `appVersion()`, `startListening()`,
+The dashboard finds `window.WallframeKiosk` inside the app: `openSetup()`, `appVersion()`, `startListening()`,
 `stopListening()`, `isListening()`, `micLevel()`, `volume()`, `maxVolume()`, `setVolume(v)`, `lux()`,
 `setBrightness(level)`.
 

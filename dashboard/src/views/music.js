@@ -106,7 +106,7 @@ function tintFor(url, done) {
 
 // ------------------------------------------------------------ search (Music Assistant / YouTube Music)
 const KINDS = [['tracks', tr('Songs', 'Titres')], ['artists', tr('Artists', 'Artistes')], ['albums', 'Albums'], ['playlists', 'Playlists']];
-const RECENT_KEY = 'cadre.music.recent';
+const RECENT_KEY = 'wallframe.music.recent';
 let lastQuery = '';
 let results = null;
 let searchSeq = 0;

@@ -69,7 +69,7 @@ async function inlineLogo(url: string): Promise<string> {
     ? `https://a.espncdn.com/combiner/i?img=${encodeURIComponent(u.pathname)}&w=80&h=80`
     : url;
   try {
-    const r = await fetch(src, { headers: { "User-Agent": "cadre" }, signal: AbortSignal.timeout(8000) });
+    const r = await fetch(src, { headers: { "User-Agent": "wallframe" }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error(`logo ${r.status}`);
     const data = `data:${r.headers.get("content-type") ?? "image/png"};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`;
     logos.set(url, data);
@@ -87,7 +87,7 @@ async function withLogos(m: Match | null): Promise<Match | null> {
 }
 
 async function events(url: string, team: string): Promise<Match[]> {
-  const r = await fetch(url, { headers: { "User-Agent": "cadre" }, signal: AbortSignal.timeout(8000) });
+  const r = await fetch(url, { headers: { "User-Agent": "wallframe" }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`ESPN ${r.status}`);
   const d = (await r.json()) as any;
   return (d.events ?? []).map((e: any) => match(e, team)).filter(Boolean) as Match[];

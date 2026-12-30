@@ -2,7 +2,7 @@
 // a restart of the server the frame gives it back, and a copy of the server disk alone is useless.
 import { hub } from './hub.js';
 
-const KEY = 'cadre.icloudKey';
+const KEY = 'wallframe.icloudKey';
 let refused = false;
 
 async function send(path, text, body) {
@@ -24,7 +24,7 @@ export async function signIn(account, password) {
 
 /** Hands the key over when the server needs it. Only the frame does it, not a visiting browser. */
 export async function keepUnlocked() {
-  if (!window.CadreKiosk || refused) return;
+  if (!window.WallframeKiosk || refused) return;
   try {
     const st = await hub('/icloud/state');
     const has = !!localStorage.getItem(KEY);

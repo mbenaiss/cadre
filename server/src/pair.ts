@@ -1,4 +1,4 @@
-// `cadre pair` runs this in the container of the server: a new code, without the token of the frame leaving it.
+// `wallframe pair` runs this in the container of the server: a new code, without the token of the frame leaving it.
 import { env } from "./env.ts";
 import { frameToken } from "./frame-token.ts";
 

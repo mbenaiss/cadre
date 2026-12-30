@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds android/build/cadre.apk without Gradle. Needs JDK 17, Android build-tools 34 and platform 34:
+# Builds android/build/wallframe.apk without Gradle. Needs JDK 17, Android build-tools 34 and platform 34:
 #   brew install openjdk@17 && brew install --cask android-commandlinetools
 #   sdkmanager --sdk_root="$ANDROID_HOME" "build-tools;34.0.0" "platforms;android-34"
 #
 # Usage: ./build.sh
 #   VERSION=1.2.0 ./build.sh           version name (MAJOR[.MINOR[.PATCH]], 1.0 by default)
-#   KEYSTORE=release.jks KEYSTORE_ALIAS=cadre KEYSTORE_PASSWORD_FILE=pass.txt ./build.sh
+#   KEYSTORE=release.jks KEYSTORE_ALIAS=wallframe KEYSTORE_PASSWORD_FILE=pass.txt ./build.sh
 #                                      release signature; without KEYSTORE the Android debug key is used
 #   ANDROID_HOME, JAVA_HOME            where the SDK and the JDK are
 set -euo pipefail
@@ -40,7 +40,7 @@ rm -rf build && mkdir -p build/gen build/classes
   --java build/gen --min-sdk-version 23 --target-sdk-version 28 --version-code "$VERSION_CODE" --version-name "$VERSION"
 
 javac -Xlint:-options -encoding UTF-8 -source 8 -target 8 -classpath "$JAR" -d build/classes \
-  src/io/github/mbenaiss/cadre/*.java build/gen/io/github/mbenaiss/cadre/R.java
+  src/io/github/mbenaiss/wallframe/*.java build/gen/io/github/mbenaiss/wallframe/R.java
 
 "$BT/d8" --min-api 23 --lib "$JAR" --output build $(find build/classes -name '*.class')
 (cd build && zip -qj base.apk classes.dex)
@@ -60,5 +60,5 @@ if [ -z "${KEYSTORE:-}" ]; then
   echo "Signing with the debug key"
 fi
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEYSTORE_ALIAS" --ks-pass "file:$KEYSTORE_PASSWORD_FILE" \
-  --out build/cadre.apk build/aligned.apk
-echo "Built android/build/cadre.apk (version $VERSION, code $VERSION_CODE)"
+  --out build/wallframe.apk build/aligned.apk
+echo "Built android/build/wallframe.apk (version $VERSION, code $VERSION_CODE)"

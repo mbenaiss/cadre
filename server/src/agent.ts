@@ -62,7 +62,7 @@ export function ask(text: string, context: string, options: AskOptions): Promise
 
 /** The command needs HA_URL and HA_TOKEN (mcp-config.json), and none of the other secrets of the server. */
 export function childEnv(home = homeAssistant()): Record<string, string | undefined> {
-  const { CADRE_FRAME_TOKEN, PVE_TOKEN, IDFM_PRIM_KEY, ...rest } = process.env;
+  const { WALLFRAME_FRAME_TOKEN, PVE_TOKEN, IDFM_PRIM_KEY, ...rest } = process.env;
   return { ...rest, HA_URL: home.url, HA_TOKEN: home.token };
 }
 

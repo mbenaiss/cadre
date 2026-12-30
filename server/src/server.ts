@@ -31,7 +31,7 @@ export async function serve(port: number) {
   prepareData();
   const first = homeAssistant();
   if (first.locked && !first.ready) console.error("HA_URL and HA_TOKEN go together: set both, or remove both to connect Home Assistant from the screen.");
-  const token = frameToken(), origin = env("CADRE_ORIGIN"), only = chosen();
+  const token = frameToken(), origin = env("WALLFRAME_ORIGIN"), only = chosen();
   const home = new HomeConfig({
     file: join(DATA_DIR, "config.json"), stateFile: join(STATE_DIR, "discovered.json"),
     chosen: () => settings.config,
@@ -73,7 +73,7 @@ export async function serve(port: number) {
     async fetch(req, server) {
       const url = new URL(req.url), path = url.pathname, get = req.method === "GET", post = req.method === "POST";
       if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-      if (path === "/health") return json({ ok: true, version: env("CADRE_VERSION") || undefined });
+      if (path === "/health") return json({ ok: true, version: env("WALLFRAME_VERSION") || undefined });
       if (get && path === "/") return new Response(null, { status: 302, headers: { Location: "/app/index.html" } });
 
       const file = page?.(req.method, path, req.headers.get("accept-encoding"), req.headers.get("host"), req.headers.get("x-forwarded-proto") === "https");
@@ -178,9 +178,9 @@ export async function serve(port: number) {
   });
 
   const list = Object.entries(features(home.current(), only)).filter(([, yes]) => yes).map(([name]) => name);
-  console.log(`Cadre listens on port ${server.port} (${list.join(", ")})`);
+  console.log(`Wallframe listens on port ${server.port} (${list.join(", ")})`);
   if (page) {
-    console.log(`Open http://<address of this machine>:${env("CADRE_PORT") || server.port} on the screen, then enter the code ${pairing.code} (valid ${VALID_MINUTES} minutes, start again for a new one)`);
+    console.log(`Open http://<address of this machine>:${env("WALLFRAME_PORT") || server.port} on the screen, then enter the code ${pairing.code} (valid ${VALID_MINUTES} minutes, start again for a new one)`);
   }
   if (!only || only.has("homelab")) startHomelab(() => (served("homelab", home.current(), only) ? home.current().homelab : null) ?? []);
   icloud?.start();

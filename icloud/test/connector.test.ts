@@ -25,7 +25,7 @@ class FakeAlbum implements Album {
 let root: string, config: string, photos: string, shelves: Partial<Record<Library, FakeAlbum[]>>, passwords: string[], fetched: string[], resume: () => void, trusted: boolean, pushes: number;
 const choose = (sources: Source[]) => writeFileSync(join(config, "sources.json"), JSON.stringify(sources));
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "cadre-icloud-"));
+  root = mkdtempSync(join(tmpdir(), "wallframe-icloud-"));
   config = join(root, "config"); photos = join(root, "photos");
   mkdirSync(config); mkdirSync(photos);
   choose([{ library: "PrimarySync", album: "Cadre photo" }, { library: "SharedAlbums", album: "Cadre" }]);
@@ -60,7 +60,7 @@ function seal(c: Connector, text: string) {
   const mine = generateKeyPairSync("x25519");
   const pub = Buffer.from(mine.publicKey.export({ format: "jwk" }).x!, "base64url");
   const shared = diffieHellman({ privateKey: mine.privateKey, publicKey: createPublicKey({ key: { kty: "OKP", crv: "X25519", x: server.toString("base64url") }, format: "jwk" }) });
-  const e = createCipheriv("aes-256-gcm", Buffer.from(hkdfSync("sha256", shared, Buffer.concat([pub, server]), "cadre-icloud-login-v1", 32)), Buffer.alloc(12));
+  const e = createCipheriv("aes-256-gcm", Buffer.from(hkdfSync("sha256", shared, Buffer.concat([pub, server]), "wallframe-icloud-login-v1", 32)), Buffer.alloc(12));
   return { key: pub.toString("base64"), box: Buffer.concat([e.update(text), e.final(), e.getAuthTag()]).toString("base64") };
 }
 const KEY = randomBytes(32).toString("base64");

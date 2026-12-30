@@ -6,15 +6,15 @@ import { absoluteLinks, dashboard } from "./dashboard.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "dashboard-"));
 mkdirSync(join(dir, "assets"));
-writeFileSync(join(dir, "index.html"), "<title>Cadre</title>");
+writeFileSync(join(dir, "index.html"), "<title>Wallframe</title>");
 writeFileSync(join(dir, "assets", "index-BPJkxH-9.js"), "export const jour = 'dimanche';");
 writeFileSync(join(dir, "assets", "archivo-latin.woff2"), "police");
-writeFileSync(join(dir, "api.env"), "CADRE_FRAME_TOKEN=jeton-du-cadre");
+writeFileSync(join(dir, "api.env"), "WALLFRAME_FRAME_TOKEN=jeton-du-cadre");
 const serve = await dashboard(dir);
 
 test("the page is never cached, its assets always are", async () => {
   const page = serve("GET", "/app/index.html", null)!;
-  expect(await page.text()).toBe("<title>Cadre</title>");
+  expect(await page.text()).toBe("<title>Wallframe</title>");
   expect(page.headers.get("cache-control")).toBe("no-store");
   const js = serve("GET", "/app/assets/index-BPJkxH-9.js", null)!;
   expect(js.headers.get("cache-control")).toContain("immutable");
@@ -39,6 +39,6 @@ test("the links of the page are rewritten for a valid Host only", () => {
   const html = '<script src="./assets/index-BPJkxH-9.js"></script>';
   expect(absoluteLinks(html, "192.0.2.10:8787")).toBe('<script src="http://192.0.2.10:8787/app/assets/index-BPJkxH-9.js"></script>');
   expect(absoluteLinks(html, "[2001:db8::1]:8787")).toContain('"http://[2001:db8::1]:8787/app/assets/');
-  expect(absoluteLinks(html, "cadre.example.org", true)).toContain('"https://cadre.example.org/app/assets/');
+  expect(absoluteLinks(html, "wallframe.example.org", true)).toContain('"https://wallframe.example.org/app/assets/');
   for (const host of [null, "", 'a"><script>', "a b", "a/b", "a@b", "a:port", "a:8787:1", "-a", "$&", "a\nb"]) expect(absoluteLinks(html, host)).toBe(html);
 });

@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test';
 import * as C from '../src/config.js';
+import { tr } from '../src/i18n.js';
 
 const full = {
   rooms: [
@@ -41,7 +42,7 @@ test('a full config fills everything and keeps every tab', () => {
   expect(C.ROOMS.map((r) => [r.name, r.short, r.bedroom])).toEqual([['Salon', '', false], ['Chambre de Zoé', 'Zoé', true], ['Mezzanine', '', true]]);
   expect(C.CALENDARS.map((k) => [k.name, /^#[0-9A-F]{6}$/i.test(k.color)])).toEqual([['Famille', true], ['ecole', true]]);
   expect([C.WEATHER, C.PLACE, C.AIR_QUALITY_LABEL, C.POLLENS[0].name]).toEqual(['weather.maison', 'Nantes', 'Air à Nantes', 'Bouleau']);
-  expect(C.LIGHTS.map((l) => l.name)).toEqual(['Salon', 'Tout']);
+  expect(C.LIGHTS.map((l) => l.name)).toEqual(['Salon', tr('All', 'Tout')]);
   expect(C.SMOKE).toHaveLength(2);
   expect(C.WEATHER_CHIPS).toEqual([{ id: 'sensor.pool_temperature', label: 'Piscine', when: 'binary_sensor.pool_open' }, { id: 'sensor.tide', label: '', when: '' }]);
   expect(C.MODES.map((m) => m.icon)).toEqual(['away', 'sun']);
@@ -68,7 +69,7 @@ test('an empty or broken config leaves a page that works', () => {
     expect([C.ROOMS, C.LIGHTS, C.SMOKE, C.PLAYERS, C.SCENES, C.CALENDARS]).toEqual([[], [], [], [], [], []]);
     expect(C.WATCHED.size).toBe(0);
     expect([C.IGNORE_HEALTH.test('sensor.iphone_battery'), C.MUTED_HEALTH.test('sensor.anything')]).toEqual([true, false]);
-    expect([C.ASSISTANT.name, C.FOOTBALL.name, C.METRO.label]).toEqual(['Assistant', 'Football', 'Métro']);
+    expect([C.ASSISTANT.name, C.FOOTBALL.name, C.METRO.label]).toEqual(['Assistant', 'Football', tr('Metro', 'Métro')]);
   }
 });
 

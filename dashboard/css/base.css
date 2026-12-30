@@ -229,3 +229,28 @@ button.card:active, .tile:active { transform: scale(.985); }
 .pair .ps-pad .ps-sms { font-size: 20px; }
 .pair-wait { grid-column: 1 / -1; text-align: center; }
 .pair-wait .label { justify-content: center; }
+
+/* ================================================================ Language and Home Assistant, before the dashboard */
+.pair-lang { position: absolute; top: 28px; right: 32px; display: flex; gap: 6px; }
+.pair-lang button { min-height: 48px; padding: 0 18px; border-radius: 999px; font-size: 17px; font-weight: 700; color: var(--mute); }
+.pair-lang button.is-on { background: var(--paper-2); color: var(--ink); }
+/* The keyboard covers the lower half: the fields stay at the top. */
+.pair--home.is-open { grid-template-columns: minmax(0, 1fr) 520px; align-items: start; padding-top: 104px; }
+.pair--home h1 { font-size: 64px; }
+.pair--home .pair-server { margin-top: 22px; }
+.su-form { display: flex; flex-direction: column; gap: 14px; }
+.su-form label { display: flex; flex-direction: column; gap: 6px; font-size: 17px; font-weight: 700; }
+.su-form label[hidden] { display: none; }
+.su-form input { height: 64px; padding: 0 18px; border-radius: 14px; border: 2px solid var(--ink); background: var(--card); font-size: 22px; font-weight: 400; }
+.su-form .ps-error { min-height: 0; font-size: 18px; }
+.su-form .ps-error:empty { display: none; }
+.su-form .su-go { justify-content: center; min-height: 68px; font-size: 21px; }
+.su-form button:disabled { opacity: .5; }
+.su-found { display: flex; flex-direction: column; gap: 8px; }
+.pair .su-look { font-size: 18px; color: var(--mute); }
+.su-ha { min-height: 76px; padding: 0 20px; display: flex; align-items: center; gap: 16px; border-radius: 16px; background: var(--paper-2); border: 2px solid transparent; }
+.su-ha.is-on { border-color: var(--ink); background: var(--card); }
+.su-ha span { display: flex; flex-direction: column; align-items: flex-start; }
+.su-ha b { font-size: 20px; }
+.su-ha small { font-size: 16px; color: var(--mute); }
+.su-more { display: flex; justify-content: space-between; font-size: 17px; }

@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { screen } from "./client.ts";
-import { HA_TOKEN, HOUSE, JPEG, fakeHomeAssistant } from "./fake-ha.ts";
+import { HA_TOKEN, HOUSE, JPEG, NEW_TOKEN, SIGN_IN_CODE, fakeHomeAssistant } from "./fake-ha.ts";
+import { seal } from "../../dashboard/src/seal.js";
 
 // Above the time a test waits for a line of the log: a timeout would also stop the server that the other tests share.
 setDefaultTimeout(20_000);
@@ -16,7 +17,7 @@ writeFileSync(join(dist, "assets", "index-BPJkxH-9.js"), "export const jour = 'd
 async function start(name: string, env: Record<string, string>) {
   const data = join(root, name);
   mkdirSync(data, { recursive: true });
-  const proc = Bun.spawn(["bun", "run", new URL("../src/index.ts", import.meta.url).pathname], {
+  const proc = Bun.spawn(["bun", "run", ...(env.CADRE_TEST_HA ? ["--preload", new URL("./lan.ts", import.meta.url).pathname] : []), new URL("../src/index.ts", import.meta.url).pathname], {
     env: { PATH: process.env.PATH, HOME: root, PORT: "0", DATA_DIR: data, DASHBOARD_DIR: dist, ...env }, stdout: "pipe", stderr: "pipe",
   });
   let log = "";
@@ -128,7 +129,7 @@ test("a token refused by Home Assistant is not the fault of the screen", async (
   s.send({ type: "auth", access_token: token });
   expect(await s.closed).toBe(1013);
   expect(s.received.join()).not.toContain("auth_invalid");
-  await cadre.until(/refuses HA_TOKEN/);
+  await cadre.until(/refuses the token of the server/);
   ha.control.token = HA_TOKEN;
 });
 
@@ -211,9 +212,9 @@ test("without Home Assistant the last known house is still there after a restart
   bodies.push(first.log(), second.log());
 });
 
-test("without any setting it still starts, says what is missing and follows FEATURES", async () => {
-  const bare = await start("vide", { FEATURES: "dashboard, colis", HA_URL: "", HA_TOKEN: "", CADRE_FRAME_TOKEN: "jeton-du-cadre", CADRE_ORIGIN: "http://192.0.2.10:8123" });
-  await bare.until(/HA_URL and HA_TOKEN are needed/);
+test("half of a Home Assistant is said, and FEATURES is followed", async () => {
+  const bare = await start("vide", { FEATURES: "dashboard, colis", HA_URL: "http://192.0.2.10:8123", HA_TOKEN: "", CADRE_FRAME_TOKEN: "jeton-du-cadre", CADRE_ORIGIN: "http://192.0.2.10:8123" });
+  await bare.until(/HA_URL and HA_TOKEN go together/);
   const r = await call("/config", { bearer: "jeton-du-cadre" }, bare);
   expect((await r.json()).features.photos).toBe(false);
   expect(r.headers.get("access-control-allow-origin")).toBe("http://192.0.2.10:8123");
@@ -222,10 +223,85 @@ test("without any setting it still starts, says what is missing and follows FEAT
   await bare.stop();
 });
 
+// --- set from the frame -----------------------------------------------------------------------------------------------
+
+const FRAME = "jeton-du-cadre-du-salon";
+const post = async (to: Running, path: string, body: unknown) => { const r = await call(path, { method: "POST", bearer: FRAME, body: JSON.stringify(body) }, to); return [r.status, await r.json()] as [number, any]; };
+const read = async (to: Running, path: string) => (await call(path, { bearer: FRAME }, to)).json();
+const sealed = async (to: Running, text: string) => seal((await read(to, "/setup/key")).key, text);
+
+test("a new server is set up from the screen: sign-in, language, features, and all of it survives a restart", async () => {
+  const house = fakeHomeAssistant();
+  const env = { CADRE_FRAME_TOKEN: FRAME, CADRE_TEST_HA: house.url }, address = "http://192.0.2.10:8123";
+  let frame = await start("neuf", env);
+  expect(await read(frame, "/config")).toMatchObject({ setup: true, features: { metro: false } });
+  expect((await call("/setup", { bearer: null }, frame)).status).toBe(401);
+  expect(await read(frame, "/setup")).toMatchObject({ language: null, home: { url: "", ready: false, locked: false }, features: { football: { on: false, locked: false } } });
+  expect(await post(frame, "/setup/home/check", { url: "localhost:8123" })).toEqual([400, { error: "this_machine" }]);
+
+  const [, { page }] = await post(frame, "/setup/home/sign-in", { url: address });
+  const asked = new URL(page), back = new URL(asked.searchParams.get("redirect_uri")!);
+  expect([asked.origin + asked.pathname, asked.searchParams.get("client_id"), back.href]).toEqual([`${address}/auth/authorize`, `${frame.url}/`, `${frame.url}/setup/home/back`]);
+  const comeBack = async (query: Record<string, string>) => (await call(`${back.pathname}?${new URLSearchParams(query)}`, { bearer: null }, frame)).headers.get("location");
+  // Someone else's code, sent by a link, must not connect the frame to another house.
+  expect(await comeBack({ code: SIGN_IN_CODE, state: "devine" })).toBe("/app/index.html#setup=sign_in_expired");
+  expect(await comeBack({ code: SIGN_IN_CODE, state: asked.searchParams.get("state")! })).toBe("/app/index.html#setup=done");
+  expect(await comeBack({ code: SIGN_IN_CODE, state: asked.searchParams.get("state")! })).toBe("/app/index.html#setup=sign_in_expired");
+  expect(house.control.revoked).toEqual(["renouvellement"]);
+  const config = await read(frame, "/config");
+  expect([config.setup, config.rooms[0].name]).toEqual([undefined, "Salon"]);
+
+  expect((await post(frame, "/setup/language", { language: "fr" }))[1].language).toBe("fr");
+  const [, after] = await post(frame, "/setup/feature", { id: "football", on: true, values: { teamId: "86", name: "Real Madrid" } });
+  expect(after.features.football).toEqual({ on: true, locked: false, values: { name: "Real Madrid" } });
+  expect((await post(frame, "/setup/feature", { id: "homelab", on: true, values: { list: [{ label: "NAS", target: "192.0.2.20:5000" }] } }))[1].features.homelab.values.list).toEqual([{ label: "NAS", target: "192.0.2.20:5000" }]);
+  expect(await post(frame, "/setup/feature", { id: "homelab", on: true, values: { list: [{ label: "NAS", target: "192.0.2.20" }] } })).toEqual([400, { error: "bad_target" }]);
+  // Turned off, then on again without typing anything.
+  expect((await post(frame, "/setup/feature", { id: "football", on: false }))[1].features.football).toMatchObject({ on: false, values: { name: "Real Madrid" } });
+  expect((await post(frame, "/setup/feature", { id: "football", on: true }))[1].features.football.on).toBe(true);
+  expect(await post(frame, "/setup/feature", { id: "metro", on: true })).toEqual([400, { error: "bad_value" }]);
+
+  const file = join(frame.data, "state/settings.json");
+  expect(statSync(file).mode & 0o777).toBe(0o600);
+  expect(readFileSync(file, "utf8")).toContain(NEW_TOKEN);
+  await frame.stop();
+  bodies.push(frame.log());
+  frame = await start("neuf", env);
+  expect(await read(frame, "/config")).toMatchObject({ language: "fr", football: { name: "Real Madrid" }, features: { football: true, homelab: true } });
+
+  // A token typed by hand, and a refused one that changes nothing.
+  expect(await post(frame, "/setup/home/token", { url: address, sealed: await sealed(frame, "eyJ-incomplet") })).toEqual([400, { error: "wrong_token" }]);
+  expect((await post(frame, "/setup/home/token", { url: address, sealed: await sealed(frame, HA_TOKEN) }))[1].home).toEqual({ url: address, ready: true, locked: false });
+  expect(await post(frame, "/setup/home/token", { url: address, sealed: { key: "", box: "" } })).toEqual([400, { error: "bad_seal" }]);
+
+  // What is written by hand on the server wins, and says so.
+  writeFileSync(join(frame.data, "config.json"), JSON.stringify({ football: { teamId: "160", name: "Paris" } }));
+  expect((await read(frame, "/setup")).features.football).toEqual({ on: true, locked: true, values: { name: "Paris" } });
+  expect(await post(frame, "/setup/feature", { id: "football", on: false })).toEqual([409, { error: "locked" }]);
+  await frame.stop();
+  house.stop();
+  bodies.push(frame.log());
+});
+
+test("a stored Proxmox token is not sent to an address typed later", async () => {
+  const frame = await start("proxmox", { CADRE_FRAME_TOKEN: FRAME });
+  expect(await post(frame, "/setup/feature", { id: "proxmox", on: true, values: { hosts: "192.0.2.66" } })).toEqual([400, { error: "token_needed" }]);
+  expect(await post(frame, "/setup/feature", { id: "proxmox", on: true, values: { hosts: "192.0.2.20" }, sealed: await sealed(frame, "mot-de-passe") })).toEqual([400, { error: "bad_proxmox_token" }]);
+  await frame.stop();
+});
+
+test("the settings of the environment are shown, and cannot be changed from the screen", async () => {
+  const r = await call("/setup");
+  expect((await r.json()).home).toEqual({ url: ha.url, ready: true, locked: true });
+  expect((await call("/setup/home/sign-in", { method: "POST", body: JSON.stringify({ url: "http://192.0.2.66:8123" }) })).status).toBe(409);
+  expect((await call("/config").then((x) => x.json())).setup).toBeUndefined();
+});
+
 // Last: it reads what all the others received.
 test("HA_TOKEN is in no answer, no message and no log", () => {
   expect(bodies.length).toBeGreaterThan(50);
   expect(bodies.join("\n")).not.toContain(HA_TOKEN);
+  expect(bodies.join("\n")).not.toContain(NEW_TOKEN);
   expect(cadre.log()).not.toContain(HA_TOKEN);
   expect(cadre.log()).not.toContain(token);
 });

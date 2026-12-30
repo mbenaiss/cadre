@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 
 import javax.net.ssl.SSLException;
 
@@ -66,7 +67,7 @@ final class SetupScreen extends ScrollView {
     TextView title = text("Cadre", 30, TEXT);
     title.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
     page.addView(title, row(width, 0));
-    page.addView(text("Adresse du serveur", 18, MUTED), row(width, 8));
+    page.addView(text(tr("Server address", "Adresse du serveur"), 18, MUTED), row(width, 8));
 
     field = new EditText(context);
     field.setSingleLine(true);
@@ -93,7 +94,7 @@ final class SetupScreen extends ScrollView {
     message.setMinLines(2);
     page.addView(message, row(width, 8));
 
-    next = button("Continuer", 0xFFFFFFFF, box(ACCENT, ACCENT));
+    next = button(tr("Continue", "Continuer"), 0xFFFFFFFF, box(ACCENT, ACCENT));
     next.setOnClickListener(new OnClickListener() {
       @Override
       public void onClick(View v) { submit(); }
@@ -101,7 +102,7 @@ final class SetupScreen extends ScrollView {
     page.addView(next, row(width, 4));
 
     if (current != null) {
-      Button cancel = button("Annuler", ACCENT, box(BACKGROUND, BACKGROUND));
+      Button cancel = button(tr("Cancel", "Annuler"), ACCENT, box(BACKGROUND, BACKGROUND));
       cancel.setOnClickListener(new OnClickListener() {
         @Override
         public void onClick(View v) { SetupScreen.this.listener.onCancel(); }
@@ -110,6 +111,9 @@ final class SetupScreen extends ScrollView {
     }
     addView(page);
   }
+
+  /** French on a French device, English everywhere else. */
+  static String tr(String en, String fr) { return "fr".equals(Locale.getDefault().getLanguage()) ? fr : en; }
 
   /** Ignores a check still running. */
   void close() {
@@ -128,12 +132,12 @@ final class SetupScreen extends ScrollView {
     hideKeyboard();
     final String origin = ServerAddress.parse(field.getText().toString());
     if (origin == null) {
-      show("Adresse invalide. Exemple : 192.168.1.10:8787", ERROR);
+      show(tr("This address is not valid. Example: 192.168.1.10:8787", "Adresse invalide. Exemple : 192.168.1.10:8787"), ERROR);
       return;
     }
     next.setEnabled(false);
     next.setAlpha(0.5f);
-    show("Connexion au serveur…", MUTED);
+    show(tr("Connecting to the server…", "Connexion au serveur…"), MUTED);
     new Thread(new Runnable() {
       @Override
       public void run() {
@@ -154,7 +158,7 @@ final class SetupScreen extends ScrollView {
 
   /** Returns null when GET /health answers like a Cadre server, otherwise what to tell the user. */
   private static String check(String origin) {
-    String notCadre = "Ce n’est pas un serveur Cadre. Vérifie l’adresse et le port.";
+    String notCadre = tr("This is not a Cadre server. Check the address and the port.", "Ce n’est pas un serveur Cadre. Vérifie l’adresse et le port.");
     HttpURLConnection c = null;
     try {
       c = (HttpURLConnection) new URL(origin + "/health").openConnection();
@@ -173,9 +177,9 @@ final class SetupScreen extends ScrollView {
     } catch (JSONException e) {
       return notCadre;
     } catch (SSLException e) {
-      return "Connexion HTTPS refusée : certificat non reconnu par cet appareil, ou serveur en http.";
+      return tr("HTTPS refused: this device does not know the certificate, or the server uses http.", "Connexion HTTPS refusée : certificat non reconnu par cet appareil, ou serveur en http.");
     } catch (IOException | RuntimeException e) {
-      return "Serveur injoignable. Vérifie l’adresse, le Wi-Fi et que le serveur est démarré.";
+      return tr("The server cannot be reached. Check the address, the Wi-Fi and that the server is running.", "Serveur injoignable. Vérifie l’adresse, le Wi-Fi et que le serveur est démarré.");
     } finally {
       if (c != null) c.disconnect();
     }

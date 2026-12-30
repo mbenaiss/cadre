@@ -2,6 +2,7 @@ import * as ha from './ha.js';
 import * as C from './config.js';
 import { banner, clearBanner, clearTakeover, esc, fmt, takeover } from './app.js';
 import { settings } from './settings.js';
+import { tr } from './i18n.js';
 
 const DOOR_OPEN_MIN = 3;
 
@@ -29,11 +30,11 @@ function ringOnce(key, urgent) { if (!rung[key]) { rung[key] = true; chime(urgen
 
 function check() {
   C.LEAKS.forEach((l) => {
-    if (ha.val(l.id) === 'on') { takeover(l.id, { icon: 'drop', title: 'Fuite d’eau', sub: 'Le capteur « ' + esc(l.name) + ' » détecte de l’eau.' }); ringOnce(l.id, true); }
+    if (ha.val(l.id) === 'on') { takeover(l.id, { icon: 'drop', title: tr('Water leak', 'Fuite d’eau'), sub: tr('The “' + esc(l.name) + '” sensor detects water.', 'Le capteur « ' + esc(l.name) + ' » détecte de l’eau.') }); ringOnce(l.id, true); }
     else { clearTakeover(l.id); delete rung[l.id]; }
   });
   C.SMOKE.forEach((s) => {
-    if (ha.val(s.id) === 'on') { takeover(s.id, { icon: 'smoke', title: 'Fumée', sub: C.SMOKE.length > 1 ? 'Le détecteur « ' + esc(s.name) + ' » s’est déclenché.' : 'Le détecteur de fumée s’est déclenché.' }); ringOnce(s.id, true); }
+    if (ha.val(s.id) === 'on') { takeover(s.id, { icon: 'smoke', title: tr('Smoke', 'Fumée'), sub: C.SMOKE.length > 1 ? tr('The “' + esc(s.name) + '” detector has gone off.', 'Le détecteur « ' + esc(s.name) + ' » s’est déclenché.') : tr('The smoke detector has gone off.', 'Le détecteur de fumée s’est déclenché.') }); ringOnce(s.id, true); }
     else { clearTakeover(s.id); delete rung[s.id]; }
   });
 
@@ -42,7 +43,7 @@ function check() {
     if (!s || s.state !== 'on') { clearBanner(d.id); delete rung[d.id]; return; }
     const since = new Date(s.last_changed);
     const mins = (Date.now() - since) / 60000;
-    if (mins >= DOOR_OPEN_MIN) { banner(d.id, { icon: 'door', title: esc(d.name) + ' ouverte', sub: 'Depuis ' + fmt.time(since) + ' (' + fmt.mins(mins) + ')' }); ringOnce(d.id, false); }
+    if (mins >= DOOR_OPEN_MIN) { banner(d.id, { icon: 'door', title: tr(esc(d.name) + ' open', esc(d.name) + ' ouverte'), sub: tr('Since ', 'Depuis ') + fmt.time(since) + ' (' + fmt.mins(mins) + ')' }); ringOnce(d.id, false); }
   });
 }
 

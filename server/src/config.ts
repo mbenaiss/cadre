@@ -22,7 +22,7 @@ const KINDS: Record<string, "list" | "object" | "text"> = {
   rooms: "list", calendars: "list", weather: "object", airing: "text", scenes: "list", lights: "list", allLights: "text", modes: "list",
   doors: "list", leaks: "list", smoke: "list", presence: "list", health: "object", energy: "object", purifier: "object", vacuum: "text",
   todo: "object", music: "object", voice: "object", servers: "object", metro: "object", football: "object",
-  assistant: "object", parcels: "object", features: "object", homelab: "list", proxmox: "object",
+  assistant: "object", parcels: "object", features: "object", homelab: "list", proxmox: "object", language: "text",
 };
 const kindOf = (v: unknown) => (Array.isArray(v) ? "list" : isObject(v) ? "object" : typeof v === "string" ? "text" : typeof v);
 
@@ -61,8 +61,10 @@ const WAIT_MS = 3000;
 export interface HomeOptions {
   file: string;
   stateFile: string;
-  /** Reads the house; undefined when no Home Assistant is set. */
-  discover?: () => Promise<Json>;
+  /** Reads the house; undefined while no Home Assistant is set. */
+  discover?: () => Promise<Json> | undefined;
+  /** What was set from the frame, between what was found and config.json. */
+  chosen?: () => Json;
   now?: () => number;
 }
 
@@ -104,18 +106,36 @@ export class HomeConfig {
   /** The config as known now, server settings included. A changed file is read again. */
   current(): Json {
     this.#readFile();
-    return (this.#merged ??= merge(this.#found ?? {}, this.#file));
+    return (this.#merged ??= merge(merge(this.#found ?? {}, this.#o.chosen?.() ?? {}), this.#file));
+  }
+
+  /** What config.json says by itself. */
+  written(): Json { this.#readFile(); return this.#file; }
+
+  /** Something was set from the frame. */
+  changed() { this.#merged = null; }
+
+  /** Another Home Assistant: nothing of the previous house may stay. */
+  async forget() {
+    await this.#running;
+    this.#found = null;
+    this.#merged = null;
+    this.#foundAt = this.#triedAt = -Infinity;
+    this.#lastError = "";
+    await this.refresh();
   }
 
   refresh(): Promise<void> {
-    if (!this.#o.discover) return Promise.resolve();
-    return (this.#running ??= this.#discover().finally(() => { this.#running = null; }));
+    if (this.#running) return this.#running;
+    const asked = this.#o.discover?.();
+    if (!asked) return Promise.resolve();
+    return (this.#running = this.#discover(asked).finally(() => { this.#running = null; }));
   }
 
-  async #discover() {
+  async #discover(asked: Promise<Json>) {
     this.#triedAt = this.#now();
     try {
-      const found = await this.#o.discover!(), text = JSON.stringify(found);
+      const found = await asked, text = JSON.stringify(found);
       if (this.#lastError || !Number.isFinite(this.#foundAt)) console.log(`Home Assistant answered, rooms found: ${(found.rooms ?? []).length}`);
       this.#foundAt = this.#now();
       this.#lastError = "";

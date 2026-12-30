@@ -44,6 +44,18 @@ public class ServerAddressTest {
     same("https://cadre.example.org/", "https://cadre.example.org:443", true);
     same("https://cadre.example.org.evil.example/", "https://cadre.example.org:443", false);
 
+    String back = "&redirect_uri=http%3A%2F%2F192.0.2.10%3A8787%2Fsetup%2Fhome%2Fback&state=k3f9";
+    signIn("http://192.0.2.20:8123/auth/authorize?response_type=code" + back, origin, true);
+    signIn("https://home.example.org/auth/authorize?response_type=code" + back, origin, true);
+    signIn("http://192.0.2.20:8123/lovelace?x=1" + back, origin, false);
+    signIn("http://192.0.2.20:8123/auth/authorize", origin, false);
+    signIn("http://192.0.2.20:8123/auth/authorize?redirect_uri=http%3A%2F%2Fevil.example%2F", origin, false);
+    signIn("http://192.0.2.20:8123/auth/authorize?redirect_uri=http%3A%2F%2F192.0.2.10%3A8787%40evil.example%2F", origin, false);
+    signIn("http://192.0.2.20:8123/auth/authorize?redirect_uri=%zz", origin, false);
+    signIn("javascript:alert(1)//auth/authorize?a=1" + back, origin, false);
+    signIn("http://192.0.2.20:8123/auth/authorize?a=1" + back, null, false);
+    signIn(null, origin, false);
+
     if (failures > 0) {
       System.err.println(failures + " of " + checks + " checks failed");
       System.exit(1);
@@ -57,6 +69,10 @@ public class ServerAddressTest {
 
   private static void same(String url, String origin, boolean expected) {
     check("sameOrigin(" + url + ", " + origin + ")", ServerAddress.sameOrigin(url, origin), expected);
+  }
+
+  private static void signIn(String url, String origin, boolean expected) {
+    check("isSignIn(" + url + ", " + origin + ")", ServerAddress.isSignIn(url, origin), expected);
   }
 
   private static void check(String name, Object actual, Object expected) {

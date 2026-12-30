@@ -1,4 +1,5 @@
 import { applyEntities } from './ha-states.js';
+import { tr } from './i18n.js';
 
 // Home Assistant client: one WebSocket for live states, services and forecasts; REST for calendars.
 
@@ -59,7 +60,7 @@ const subs = new Map();
 
 function send(msg, onEvent) {
   return new Promise((resolve, reject) => {
-    if (!ws || ws.readyState !== 1) { reject(new Error('Home Assistant injoignable')); return; }
+    if (!ws || ws.readyState !== 1) { reject(new Error(tr('Home Assistant unreachable', 'Home Assistant injoignable'))); return; }
     const id = ++msgId;
     pending.set(id, { resolve, reject });
     if (onEvent) subs.set(id, onEvent);
@@ -90,7 +91,7 @@ export function connect() {
   };
   ws.onclose = () => {
     connected = false;
-    pending.forEach((p) => p.reject(new Error('Connexion perdue')));
+    pending.forEach((p) => p.reject(new Error(tr('Connection lost', 'Connexion perdue'))));
     pending.clear(); subs.clear();
     emit('__connection');
     setTimeout(connect, retry);
@@ -129,6 +130,6 @@ export function rpc(msg) { return send(msg); }
 export async function calendarEvents(entityId, start, end) {
   const q = '?start=' + encodeURIComponent(start.toISOString()) + '&end=' + encodeURIComponent(end.toISOString());
   const r = await fetch(HA_URL + '/api/calendars/' + entityId + q, { headers: { Authorization: 'Bearer ' + token() } });
-  if (!r.ok) throw new Error('agenda ' + entityId + ' : ' + r.status);
+  if (!r.ok) throw new Error(tr('calendar ' + entityId + ': ' + r.status, 'agenda ' + entityId + ' : ' + r.status));
   return r.json();
 }

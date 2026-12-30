@@ -1,13 +1,14 @@
 import * as ha from './ha.js';
 import { CALENDARS, WEATHER } from './config.js';
 import { addDays, dayStart, emit, every } from './app.js';
+import { tr } from './i18n.js';
 
 // ------------------------------------------------------------ weather
 export const CONDITIONS = {
-  'clear-night': ['Nuit claire', 'moon'], cloudy: ['Couvert', 'cloud'], exceptional: ['Exceptionnel', 'bolt'],
-  fog: ['Brouillard', 'fog'], hail: ['Grêle', 'snow'], lightning: ['Orage', 'storm'], 'lightning-rainy': ['Orage et pluie', 'storm'],
-  partlycloudy: ['Éclaircies', 'partly'], pouring: ['Averses', 'rain'], rainy: ['Pluie', 'rain'], snowy: ['Neige', 'snow'],
-  'snowy-rainy': ['Pluie et neige', 'snow'], sunny: ['Ensoleillé', 'sun'], windy: ['Venteux', 'wind'], 'windy-variant': ['Venteux', 'wind'],
+  'clear-night': [tr('Clear night', 'Nuit claire'), 'moon'], cloudy: [tr('Cloudy', 'Couvert'), 'cloud'], exceptional: [tr('Exceptional', 'Exceptionnel'), 'bolt'],
+  fog: [tr('Fog', 'Brouillard'), 'fog'], hail: [tr('Hail', 'Grêle'), 'snow'], lightning: [tr('Storm', 'Orage'), 'storm'], 'lightning-rainy': [tr('Thunderstorm', 'Orage et pluie'), 'storm'],
+  partlycloudy: [tr('Sunny spells', 'Éclaircies'), 'partly'], pouring: [tr('Showers', 'Averses'), 'rain'], rainy: [tr('Rain', 'Pluie'), 'rain'], snowy: [tr('Snow', 'Neige'), 'snow'],
+  'snowy-rainy': [tr('Sleet', 'Pluie et neige'), 'snow'], sunny: [tr('Sunny', 'Ensoleillé'), 'sun'], windy: [tr('Windy', 'Venteux'), 'wind'], 'windy-variant': [tr('Windy', 'Venteux'), 'wind'],
 };
 export const cond = (c) => CONDITIONS[c] || [c || '–', 'cloud'];
 
@@ -30,7 +31,7 @@ export function toEvent(cal, e) {
   const allDay = !e.start.dateTime;
   const start = allDay ? new Date(e.start.date + 'T00:00:00') : new Date(e.start.dateTime);
   const end = allDay ? new Date(e.end.date + 'T00:00:00') : new Date(e.end.dateTime);
-  return { cal, title: e.summary || 'Sans titre', location: e.location || '', start, end, allDay };
+  return { cal, title: e.summary || tr('Untitled', 'Sans titre'), location: e.location || '', start, end, allDay };
 }
 
 export async function loadCalendars() {

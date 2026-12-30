@@ -17,7 +17,7 @@ export function readHouse(haUrl: string, token: string, timeoutMs = 15_000): Pro
     let m: any;
     try { m = JSON.parse(String(data)); } catch { reject(new Error("unexpected answer")); return; }
     if (m.type === "auth_required") ws.send(JSON.stringify({ type: "auth", access_token: token }));
-    else if (m.type === "auth_invalid") reject(new Error("HA_TOKEN is refused, create a new long-lived token"));
+    else if (m.type === "auth_invalid") reject(new Error("the token is refused, connect Home Assistant again from the settings of the frame"));
     else if (m.type === "auth_ok") keys.forEach((key, i) => ws.send(JSON.stringify({ id: i + 1, type: QUESTIONS[key] })));
     else if (m.type === "result") {
       const key = keys[m.id - 1];

@@ -2,43 +2,33 @@
 # One-line installer of Cadre, a wall frame for Home Assistant (see cli/README.md):
 #   curl -fsSL https://raw.githubusercontent.com/mbenaiss/cadre/main/install.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/mbenaiss/cadre/main/install.sh | bash -s -- --help
-# It fetches compose.yml and the `cadre` command, then opens `cadre setup`. Written for bash 3.2 (macOS's /bin/bash).
+# It fetches compose.yml and the `cadre` command, then starts the server. Everything else is set on the screen.
+# Written for bash 3.2 (macOS's /bin/bash).
 
 cadre_usage() {
   if [[ "$lang" == fr ]]; then
     cat <<'EOF'
-Installe le serveur de Cadre dans Docker, puis ouvre cadre setup pour le relier à Home Assistant.
-
 usage : install.sh [options]        (depuis curl : curl -fsSL <url> | bash -s -- [options])
-  --yes, -y        accepte tout sans question, commandes sudo comprises, et n'ouvre pas cadre setup (CADRE_INSTALL_YES=1)
-  --dir <chemin>   dossier des réglages et des données (CADRE_HOME, par défaut ~/cadre)
-  --ref <ref>      branche, étiquette ou commit d'où viennent les fichiers (CADRE_INSTALL_REF, par défaut main)
+  --yes, -y        aucune question, commandes sudo comprises (CADRE_INSTALL_YES=1)
+  --dir <chemin>   dossier de Cadre, ~/cadre par défaut (CADRE_HOME)
+  --port <n>       port du serveur, 8787 par défaut (CADRE_INSTALL_PORT)
   --image <image>  autre image du serveur (CADRE_INSTALL_IMAGE)
-  --port <n>       port du serveur (CADRE_INSTALL_PORT, par défaut 8787)
+  --ref <ref>      branche, étiquette ou commit d'où viennent les fichiers (CADRE_INSTALL_REF)
   --dry-run        montre ce qui serait fait et ne change rien
-  --uninstall      retire le serveur et la commande cadre, garde les réglages et les données
-  --purge          avec --uninstall : supprime aussi les réglages et les données
-  -h, --help       cette aide
 
-Relancer la même commande met à jour et garde tes réglages.
+Relancer la même commande met à jour et garde tes réglages. Pour désinstaller : cadre uninstall
 EOF
   else
     cat <<'EOF'
-Installs the server of Cadre in Docker, then opens cadre setup to connect it to Home Assistant.
-
 usage: install.sh [options]         (from curl: curl -fsSL <url> | bash -s -- [options])
-  --yes, -y        accepts everything without a question, sudo commands included, and does not open cadre setup
-                   (CADRE_INSTALL_YES=1)
-  --dir <path>     folder of the settings and the data (CADRE_HOME, default ~/cadre)
-  --ref <ref>      branch, tag or commit the files come from (CADRE_INSTALL_REF, default main)
+  --yes, -y        no question, sudo commands included (CADRE_INSTALL_YES=1)
+  --dir <path>     folder of Cadre, ~/cadre by default (CADRE_HOME)
+  --port <n>       port of the server, 8787 by default (CADRE_INSTALL_PORT)
   --image <image>  another image of the server (CADRE_INSTALL_IMAGE)
-  --port <n>       port of the server (CADRE_INSTALL_PORT, default 8787)
+  --ref <ref>      branch, tag or commit the files come from (CADRE_INSTALL_REF)
   --dry-run        shows what would be done and changes nothing
-  --uninstall      removes the server and the cadre command, keeps the settings and the data
-  --purge          with --uninstall: also deletes the settings and the data
-  -h, --help       this help
 
-Running the same command again updates and keeps your settings.
+Running the same command again updates and keeps your settings. To uninstall: cadre uninstall
 EOF
   fi
 }
@@ -51,12 +41,12 @@ cadre_install_main() {
 
   tr_() { if [[ "$lang" == fr ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
   say() { printf '%s\n' "$(tr_ "$1" "$2")"; }
-  title() { printf '\n==> %s\n' "$(tr_ "$1" "$2")"; }
+  ok() { printf '  \342\234\223 %s\n' "$(tr_ "$1" "$2")"; }
   die() { printf 'install: %s\n' "$(tr_ "$1" "$2")" >&2; exit 1; }
 
   local args=("$@")
   local yes="${CADRE_INSTALL_YES:-0}" dir="${CADRE_HOME:-}" bin="$HOME/.local/bin/cadre" ref="${CADRE_INSTALL_REF:-}" image="${CADRE_INSTALL_IMAGE:-}"
-  local port="${CADRE_INSTALL_PORT:-}" dry_run=0 uninstall=0 purge=0
+  local port="${CADRE_INSTALL_PORT:-}" dry_run=0
   while (($#)); do
     case "$1" in
       --dir | --ref | --image | --port)
@@ -65,8 +55,6 @@ cadre_install_main() {
         shift 2 ;;
       -y | --yes) yes=1; shift ;;
       --dry-run) dry_run=1; shift ;;
-      --uninstall) uninstall=1; shift ;;
-      --purge) purge=1; shift ;;
       -h | --help) cadre_usage; return 0 ;;
       *) printf 'install: %s\n\n' "$(tr_ "unknown option $1" "option inconnue : $1")" >&2; cadre_usage >&2; return 2 ;;
     esac
@@ -74,7 +62,6 @@ cadre_install_main() {
   [[ -z "$port" ]] || { [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && ((port < 65536)); } || die "--port must be a number up to 65535" "--port doit être un nombre jusqu'à 65535"
   [[ -z "$image" || "$image" =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]] || die "--image is not the name of an image" "--image n'est pas un nom d'image"
   [[ -z "$ref" || "$ref" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || die "--ref is not a branch, a tag or a commit" "--ref n'est ni une branche, ni une étiquette, ni un commit"
-  [[ "$purge" == 0 || "$uninstall" == 1 ]] || die "--purge goes with --uninstall" "--purge va avec --uninstall"
   # A new run without --dir goes on with the folder of the first one: the cadre command knows it.
   # shellcheck disable=SC2154
   if [[ -z "$dir" ]] && grep -q '^default_home=' "$bin" 2>/dev/null; then
@@ -110,32 +97,15 @@ cadre_install_main() {
     grep -q "$3" "$2" || die "$source_url/$1 is not the expected file" "$source_url/$1 n'est pas le fichier attendu"
   }
 
-  if [[ "$uninstall" == 1 ]]; then
-    local un_args=() command_file="$bin"
-    [[ "$yes" == 1 ]] && un_args+=(--yes)
-    [[ "$dry_run" == 1 ]] && un_args+=(--dry-run)
-    [[ "$purge" == 1 ]] && un_args+=(--purge)
-    if [[ ! -f "$bin" ]]; then
-      # Already uninstalled once, before a --purge.
-      CADRE_INSTALL_TMP="$(mktemp -d)"
-      command_file="$CADRE_INSTALL_TMP/cadre"
-      fetch cli/cadre "$command_file" '^main "\$@"'
-    fi
-    CADRE_HOME="$dir" CADRE_LANGUAGE="$lang" bash "$command_file" uninstall ${un_args[@]+"${un_args[@]}"} </dev/null
-    return 0
-  fi
-
   local os distro="" name os_release="${CADRE_OS_RELEASE:-/etc/os-release}"
   os="$(uname -s)"
   # shellcheck disable=SC1090
   [[ "$os" == Linux && -r "$os_release" ]] && distro="$(. "$os_release" && printf ' %s %s ' "${ID:-}" "${ID_LIKE:-}")"
   name="$(id -un)"
 
-  say "Cadre: a wall frame for Home Assistant. This installs its server on this machine." "Cadre : un cadre mural pour Home Assistant. Ceci installe son serveur sur cette machine."
-  [[ "$dry_run" == 1 ]] && say "Dry run: nothing is changed." "Simulation : rien n'est changé."
+  printf '\n  Cadre\n\n'
 
   # --- Docker --------------------------------------------------------------------------------------------------------
-  title "Docker" "Docker"
   local debian=0 docker_state=ready why=""
   [[ "$distro" == *" debian "* || "$distro" == *" ubuntu "* ]] && debian=1
   if ! command -v docker >/dev/null; then
@@ -162,7 +132,7 @@ cadre_install_main() {
   local as_root="sudo "
   [[ "$(id -u)" == 0 ]] && as_root=""
   case "$docker_state" in
-    ready) say "  docker and docker compose are ready" "  docker et docker compose sont prêts" ;;
+    ready) ok "Docker" "Docker" ;;
     missing)
       say "  Docker is missing. It runs the server, and nothing else is needed." "  Docker manque. C'est lui qui fait tourner le serveur, et rien d'autre n'est nécessaire."
       if [[ "$debian" == 0 || ( -n "$as_root" && -z "$(command -v sudo)" ) ]]; then
@@ -246,24 +216,12 @@ cadre_install_main() {
   fi
   shown_port="${port:-$(setting CADRE_PORT)}"
 
-  title "Plan" "Ce qui va être fait"
-  if [[ "$fresh" == 1 ]]; then
-    say "  new installation in $dir: compose.yml, .env (settings, readable by you only), data/" "  nouvelle installation dans $dir : compose.yml, .env (réglages, lisibles par toi seul), data/"
-  else
-    say "  update of $dir: your settings (.env) and your data stay" "  mise à jour de $dir : tes réglages (.env) et tes données restent"
-  fi
-  say "  the cadre command in $bin" "  la commande cadre dans $bin"
-  say "  the server on port ${shown_port:-8787}, started with this machine by docker" "  le serveur sur le port ${shown_port:-8787}, démarré avec la machine par docker"
-  [[ -n "$image" ]] && say "  image $image" "  image $image"
   if [[ "$dry_run" == 1 ]]; then
-    printf '\n'
-    say "Dry run: nothing was changed." "Simulation : rien n'a été changé."
+    say "  Would install or update $dir and $bin, on port ${shown_port:-8787}. Nothing was changed." "  Installerait ou mettrait à jour $dir et $bin, sur le port ${shown_port:-8787}. Rien n'a été changé."
     return 0
   fi
-  confirm "Go ahead?" "Continuer ?" || die "nothing was changed" "rien n'a été changé"
 
   # --- Files ---------------------------------------------------------------------------------------------------------
-  title "Files" "Fichiers"
   [[ -n "$CADRE_INSTALL_TMP" ]] || CADRE_INSTALL_TMP="$(mktemp -d)"
   local new_compose="$CADRE_INSTALL_TMP/compose.yml" new_bin="$CADRE_INSTALL_TMP/cadre"
   fetch compose.yml "$new_compose" '^services:'
@@ -292,10 +250,7 @@ cadre_install_main() {
   }
   if [[ "$fresh" == 1 ]]; then
     (umask 077 && cat >"$dir/.env" <<'EOF'
-# Settings of Cadre. `cadre setup` and `cadre features` write here; run `cadre restart` after a change by hand.
-# Address and long-lived access token of Home Assistant.
-HA_URL=
-HA_TOKEN=
+# How Docker runs Cadre. Home Assistant and the rest are set on the screen. After a change here: cadre restart
 EOF
     )
     put CADRE_PORT "$port"
@@ -327,43 +282,39 @@ EOF
   done <"$new_bin" >"$bin.new.$$"
   chmod 755 "$bin.new.$$"
   mv "$bin.new.$$" "$bin"
-  say "  written in $dir and $bin" "  écrits dans $dir et $bin"
 
-  # --- Image ---------------------------------------------------------------------------------------------------------
-  title "Server image" "Image du serveur"
+  # --- Server --------------------------------------------------------------------------------------------------------
   unset HA_URL HA_TOKEN TZ CADRE_PORT CADRE_USER CADRE_IMAGE CADRE_FRAME_TOKEN CADRE_ORIGIN FEATURES IDFM_PRIM_KEY PVE_TOKEN
-  if ! (cd "$dir" && docker compose pull </dev/null); then
+  say "  … Downloading" "  … Téléchargement"
+  if ! (cd "$dir" && docker compose pull -q </dev/null >"$CADRE_INSTALL_TMP/pull.log" 2>&1); then
     local wanted
     wanted="$(cd "$dir" && docker compose config --images 2>/dev/null | head -n 1)" || true
-    docker image inspect "${wanted:-none}" >/dev/null 2>&1 ||
+    if ! docker image inspect "${wanted:-none}" >/dev/null 2>&1; then
+      cat "$CADRE_INSTALL_TMP/pull.log" >&2
       die "the image could not be downloaded (see above). Run this command again: your settings stay" "l'image n'a pas pu être téléchargée (voir ci-dessus). Relance cette commande : tes réglages restent"
-    say "  not downloaded: the copy already on this machine is used" "  pas téléchargée : la copie déjà présente sur cette machine est utilisée"
+    fi
+    ok "Image already on this machine" "Image déjà présente sur cette machine"
   fi
 
   export CADRE_LANGUAGE="$lang" CADRE_HOME="$dir"
   local in_path=0 profile
   case ":$PATH:" in *":$HOME/.local/bin:"*) in_path=1 ;; esac
-  if [[ -n "$(setting HA_TOKEN)" ]]; then
-    title "Restart" "Redémarrage"
-    bash "$bin" restart </dev/null
-    printf '\n'
-    say "Cadre is up to date. Change anything with: cadre" "Cadre est à jour. Pour changer un réglage : cadre"
-  elif [[ "$yes" != 1 ]] && has_tty; then
-    # The terminal, not the pipe from curl: the setup reads the keys one at a time.
-    bash "$bin" setup </dev/tty >/dev/tty 2>&1 || say "The setup stopped: run cadre setup to go on." "L'installation s'est arrêtée : lance cadre setup pour la reprendre."
-  else
-    printf '\n'
-    say "Installed. Now connect it to Home Assistant: cadre setup" "Installé. Relie-le maintenant à Home Assistant : cadre setup"
-    say "Without a terminal: cadre setup --ha-url http://192.0.2.10:8123 --token-stdin < token-file" "Sans terminal : cadre setup --ha-url http://192.0.2.10:8123 --token-stdin < fichier-du-jeton"
+  bash "$bin" restart </dev/null >/dev/null || exit 1
+  ok "Server" "Serveur"
+  if [[ "$fresh" == 1 ]]; then
+    bash "$bin" pair </dev/null
+    say "  Android app: https://github.com/mbenaiss/cadre/releases/latest" "  Application Android : https://github.com/mbenaiss/cadre/releases/latest"
+    say "  Or open the address in any browser. Everything else is set there." "  Ou ouvre l'adresse dans un navigateur. Tout le reste se règle là."
   fi
 
   if [[ "$in_path" == 0 ]]; then
     case "${SHELL:-}" in */zsh) profile="$HOME/.zshrc" ;; */bash) profile="$HOME/.bashrc" ;; *) profile="$HOME/.profile" ;; esac
     printf '\n'
-    say "The cadre command is not in your PATH yet. Add it, then open a new terminal:" "La commande cadre n'est pas encore dans ton PATH. Ajoute-la, puis ouvre un nouveau terminal :"
+    say "  To use the cadre command, add it to your PATH and open a new terminal:" "  Pour utiliser la commande cadre, ajoute-la à ton PATH et ouvre un nouveau terminal :"
     # shellcheck disable=SC2016
-    printf '  echo '\''export PATH="$HOME/.local/bin:$PATH"'\'' >> %s\n' "$profile"
+    printf '    echo '\''export PATH="$HOME/.local/bin:$PATH"'\'' >> %s\n' "$profile"
   fi
+  printf '\n'
 }
 
 # Braces make bash read this whole line before running it: a download cut short runs nothing.

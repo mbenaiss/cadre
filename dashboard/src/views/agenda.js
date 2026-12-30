@@ -5,14 +5,16 @@ import { icon } from '../icons.js';
 import { bareTitle, shortTime } from '../labels.js';
 import { calendarsLoaded, events, fetchRange } from '../data.js';
 import { LISTS, addItem, completeItem, dueDate, dueOn, items } from '../lists.js';
+import { tr } from '../i18n.js';
 
-const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const MOIS_COURT = tr(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']);
 
 const fail = (e) => toast(e.message, { error: true, icon: 'x' });
 
 // ------------------------------------------------------------ calendar state
-const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-const JOURS = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
+const MOIS = tr(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']);
+const JOURS = tr(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.']);
 const HOUR_START = 7, HOUR_END = 23;
 
 let mode = 'month';
@@ -56,15 +58,15 @@ function headerHTML() {
   if (mode === 'month') title = MOIS[cursor.getMonth()] + ' ' + cursor.getFullYear();
   else {
     const e = addDays(s, 6);
-    title = s.getMonth() === e.getMonth() ? s.getDate() + ' au ' + e.getDate() + ' ' + MOIS[e.getMonth()].toLowerCase()
-      : s.getDate() + ' ' + MOIS_COURT[s.getMonth()] + ' au ' + e.getDate() + ' ' + MOIS_COURT[e.getMonth()];
+    title = s.getMonth() === e.getMonth() ? tr(s.getDate() + ' to ' + e.getDate() + ' ' + MOIS[e.getMonth()], s.getDate() + ' au ' + e.getDate() + ' ' + MOIS[e.getMonth()].toLowerCase())
+      : s.getDate() + ' ' + MOIS_COURT[s.getMonth()] + tr(' to ', ' au ') + e.getDate() + ' ' + MOIS_COURT[e.getMonth()];
   }
   return '<div class="cal-head"><h2 class="serif cal-title">' + title + '</h2>' +
-    '<div class="cal-nav"><button class="icon-btn" data-nav="-1" aria-label="Précédent">' + icon('left', 22) + '</button>' +
-    '<button class="chip" data-nav="0">Aujourd’hui</button>' +
-    '<button class="icon-btn" data-nav="1" aria-label="Suivant">' + icon('right', 22) + '</button></div>' +
-    '<div class="st-seg cal-mode"><button class="' + (mode === 'month' ? 'is-on' : '') + '" data-mode="month">Mois</button>' +
-    '<button class="' + (mode === 'week' ? 'is-on' : '') + '" data-mode="week">Semaine</button></div></div>';
+    '<div class="cal-nav"><button class="icon-btn" data-nav="-1" aria-label="' + tr('Previous', 'Précédent') + '">' + icon('left', 22) + '</button>' +
+    '<button class="chip" data-nav="0">' + tr('Today', 'Aujourd’hui') + '</button>' +
+    '<button class="icon-btn" data-nav="1" aria-label="' + tr('Next', 'Suivant') + '">' + icon('right', 22) + '</button></div>' +
+    '<div class="st-seg cal-mode"><button class="' + (mode === 'month' ? 'is-on' : '') + '" data-mode="month">' + tr('Month', 'Mois') + '</button>' +
+    '<button class="' + (mode === 'week' ? 'is-on' : '') + '" data-mode="week">' + tr('Week', 'Semaine') + '</button></div></div>';
 }
 
 // ------------------------------------------------------------ month grid
@@ -94,11 +96,11 @@ function weekHTML() {
   for (let i = 0; i < 7; i++) days.push(addDays(s, i));
   const head = '<div class="wk2-corner"></div>' + days.map((d, i) => '<button class="wk2-dh' + (sameDay(d, today) ? ' is-today' : '') + (sameDay(d, selected) ? ' is-sel' : '') + '" data-day="' + d.getTime() + '">' +
     JOURS[i] + ' <b class="num">' + d.getDate() + '</b></button>').join('');
-  const allDay = '<div class="wk2-lab">Journée</div>' + days.map((d) => '<div class="wk2-all">' +
+  const allDay = '<div class="wk2-lab">' + tr('All day', 'Journée') + '</div>' + days.map((d) => '<div class="wk2-all">' +
     eventsFor(d).filter((e) => e.allDay).map((e) => '<i style="background:' + e.cal.color + '">' + esc(e.title) + '</i>').join('') +
     dueOn(d, sameDay(d, today)).map((t) => '<i class="is-todo">' + esc(t.summary) + '</i>').join('') + '</div>').join('');
   const lines = [];
-  for (let h = HOUR_START; h <= HOUR_END; h++) lines.push('<div class="wk2-line" style="top:' + ((h - HOUR_START) / hours * 100) + '%"><span>' + h + ' h</span></div>');
+  for (let h = HOUR_START; h <= HOUR_END; h++) lines.push('<div class="wk2-line" style="top:' + ((h - HOUR_START) / hours * 100) + '%"><span>' + tr(String(h).padStart(2, '0') + ':00', h + ' h') + '</span></div>');
   const now = new Date();
   const cols = days.map((d) => {
     const evs = eventsFor(d).filter((e) => !e.allDay).map((e) => {
@@ -121,10 +123,10 @@ function dayHTML() {
   const today = dayStart(new Date());
   const evs = eventsFor(selected), todos = dueOn(selected, sameDay(selected, today));
   const rows = evs.map((e) => '<li><i style="background:' + e.cal.color + '"></i><div><b>' + esc(e.title) + '</b><span>' +
-    (e.allDay ? 'Toute la journée' : fmt.time(e.start) + ' à ' + fmt.time(e.end)) + ' · ' + esc(e.cal.name) + '</span></div></li>').join('') +
-    todos.map((t) => '<li><button class="m-check" data-done-r="' + esc(t.uid) + '" aria-label="Fait"></button><div><b>' + esc(t.summary) + '</b><span>Rappel</span></div></li>').join('');
+    (e.allDay ? tr('All day', 'Toute la journée') : fmt.time(e.start) + tr(' to ', ' à ') + fmt.time(e.end)) + ' · ' + esc(e.cal.name) + '</span></div></li>').join('') +
+    todos.map((t) => '<li><button class="m-check" data-done-r="' + esc(t.uid) + '" aria-label="' + tr('Done', 'Fait') + '"></button><div><b>' + esc(t.summary) + '</b><span>' + tr('Reminder', 'Rappel') + '</span></div></li>').join('');
   return '<div class="card ag-dayc"><div class="label">' + icon('calendar', 16) + cap(fmt.rel(selected)) + (sameDay(selected, today) || fmt.rel(selected).indexOf(' ') > -1 ? '' : ' · ' + fmt.long(selected)) + '</div>' +
-    (rows ? '<ul class="ag-day">' + rows + '</ul>' : '<p class="empty">' + (visibleEvents() ? 'Rien de prévu.' : 'Chargement…') + '</p>') + '</div>';
+    (rows ? '<ul class="ag-day">' + rows + '</ul>' : '<p class="empty">' + (visibleEvents() ? tr('Nothing planned.', 'Rien de prévu.') : tr('Loading…', 'Chargement…')) + '</p>') + '</div>';
 }
 
 // ------------------------------------------------------------ to-do lists (Rappels, Courses)
@@ -134,15 +136,15 @@ function dueLabel(due) {
   if (!due) return '';
   const d = dueDate(due);
   const late = d < new Date(new Date().setHours(0, 0, 0, 0));
-  return '<em class="' + (late ? 'is-late' : '') + '">' + (late ? 'en retard · ' : '') + fmt.rel(d) + '</em>';
+  return '<em class="' + (late ? 'is-late' : '') + '">' + (late ? tr('overdue · ', 'en retard · ') : '') + fmt.rel(d) + '</em>';
 }
 
 // Fullscreen kiosk: the keyboard covers the bottom half, so typing happens in a sheet at the top.
 function openAdd() {
   const list = LISTS.filter((l) => l.id === listTab)[0];
-  sheet('<div class="label">' + icon(list.icon, 18) + list.name + '</div><h2 class="sheet-h serif">Ajouter</h2>' +
-    '<form class="m-ladd"><input type="text" placeholder="' + (list.id === REMINDERS ? 'Appeler le pédiatre…' : 'Lait, pain…') + '" autocomplete="off">' +
-    '<button type="submit" aria-label="Ajouter">' + icon('plus', 24) + '</button></form>', {
+  sheet('<div class="label">' + icon(list.icon, 18) + list.name + '</div><h2 class="sheet-h serif">' + tr('Add', 'Ajouter') + '</h2>' +
+    '<form class="m-ladd"><input type="text" placeholder="' + (list.id === REMINDERS ? tr('Call the paediatrician…', 'Appeler le pédiatre…') : tr('Milk, bread…', 'Lait, pain…')) + '" autocomplete="off">' +
+    '<button type="submit" aria-label="' + tr('Add', 'Ajouter') + '">' + icon('plus', 24) + '</button></form>', {
     cls: 'sheet--top',
     onMount: (box, close) => {
       const input = $('input', box);
@@ -151,7 +153,7 @@ function openAdd() {
         const v = input.value.trim();
         if (!v) return;
         input.value = '';
-        addItem(listTab, v).then(() => toast('Ajouté à ' + list.name + ' : ' + esc(v), { icon: 'check' })).catch(fail);
+        addItem(listTab, v).then(() => toast(tr('Added to ' + list.name + ': ', 'Ajouté à ' + list.name + ' : ') + esc(v), { icon: 'check' })).catch(fail);
       });
       setTimeout(() => input.focus(), 50);
     },
@@ -165,10 +167,10 @@ function listsCard() {
   const tabs = avail.map((l) => '<button class="' + (l.id === listTab ? 'is-on' : '') + '" data-ltab="' + l.id + '">' + icon(l.icon, 16) + l.name +
     ((items[l.id] || []).length ? ' <b>' + items[l.id].length + '</b>' : '') + '</button>').join('');
   const list = items[listTab] || [];
-  const rows = list.map((i) => '<li><button class="m-check" data-done="' + esc(i.uid) + '" aria-label="Fait"></button><span>' + esc(i.summary) + '</span>' + dueLabel(i.due) + '</li>').join('');
+  const rows = list.map((i) => '<li><button class="m-check" data-done="' + esc(i.uid) + '" aria-label="' + tr('Done', 'Fait') + '"></button><span>' + esc(i.summary) + '</span>' + dueLabel(i.due) + '</li>').join('');
   return '<div class="card m-lists ag-lists"><div class="m-ltabs">' + tabs + '</div>' +
-    (rows ? '<ul class="m-litems">' + rows + '</ul>' : '<div class="m-empty">' + icon('check', 30) + '<p>Rien à faire</p></div>') +
-    '<button class="m-ladd-btn" data-ladd>' + icon('plus', 20) + 'Ajouter</button></div>';
+    (rows ? '<ul class="m-litems">' + rows + '</ul>' : '<div class="m-empty">' + icon('check', 30) + '<p>' + tr('Nothing to do', 'Rien à faire') + '</p></div>') +
+    '<button class="m-ladd-btn" data-ladd>' + icon('plus', 20) + tr('Add', 'Ajouter') + '</button></div>';
 }
 
 
@@ -176,7 +178,7 @@ function render(el) {
   const loaded = visibleEvents();
   if (stale || !cache[keyOf(range())]) loadRange(stale);
   el.innerHTML = '<div class="agenda"><div class="card ag-cal">' + headerHTML() +
-    (loaded ? (mode === 'month' ? monthHTML() : weekHTML()) : '<p class="empty">Chargement…</p>') + '</div>' +
+    (loaded ? (mode === 'month' ? monthHTML() : weekHTML()) : '<p class="empty">' + tr('Loading…', 'Chargement…') + '</p>') + '</div>' +
     '<div class="ag-side">' + dayHTML() + listsCard() + '</div></div>';
   $$('[data-mode]', el).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; cursor = selected; refresh('agenda'); }));
   $$('[data-nav]', el).forEach((b) => b.addEventListener('click', () => {
@@ -190,12 +192,12 @@ function render(el) {
   $$('[data-ltab]', el).forEach((b) => b.addEventListener('click', () => { listTab = b.dataset.ltab; refresh('agenda'); }));
   $$('[data-done]', el).forEach((b) => b.addEventListener('click', () => {
     b.classList.add('is-on');
-    completeItem(listTab, b.dataset.done).then(() => toast('C’est fait', { icon: 'check' })).catch(fail);
+    completeItem(listTab, b.dataset.done).then(() => toast(tr('Done', 'C’est fait'), { icon: 'check' })).catch(fail);
   }));
   $$('[data-done-r]', el).forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     b.classList.add('is-on');
-    completeItem(REMINDERS, b.dataset.doneR).then(() => toast('C’est fait', { icon: 'check' })).catch(fail);
+    completeItem(REMINDERS, b.dataset.doneR).then(() => toast(tr('Done', 'C’est fait'), { icon: 'check' })).catch(fail);
   }));
   const add = $('[data-ladd]', el);
   if (add) add.addEventListener('click', openAdd);

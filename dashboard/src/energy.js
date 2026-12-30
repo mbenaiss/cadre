@@ -3,6 +3,7 @@ import * as ha from './ha.js';
 import * as C from './config.js';
 import { emit, every } from './app.js';
 import { unusualDay } from './energy-projection.js';
+import { LOCALE } from './i18n.js';
 
 const INDEX = C.ENERGY_INDEX;
 export const energy = { fixedPrice: null, priceEntity: null, days: [], hours: [], months: [] };
@@ -33,7 +34,7 @@ every(15 * 60 * 1000, () => { if (ha.isConnected()) load(); });
 
 export const price = () => (energy.fixedPrice != null ? energy.fixedPrice : energy.priceEntity ? ha.num(energy.priceEntity) : null);
 export const euros = (kwh) => (price() == null || kwh == null ? null : kwh * price());
-export const fmtEuro = (v) => (v == null ? '–' : v.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }));
+export const fmtEuro = (v) => (v == null ? '–' : v.toLocaleString(LOCALE, { style: 'currency', currency: 'EUR' }));
 export const todayKwh = () => ha.num(C.ENERGY_TODAY);
 
 export function weekKwh() {

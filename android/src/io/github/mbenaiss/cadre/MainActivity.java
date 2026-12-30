@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
   static final long EXIT_HOLD_MS = 1500;
   static final float EXIT_SLOP_PX = 60;
   static final long RETRY_MS = 10000;
+  static final long SIGN_IN_MS = 600000;
 
   private FrameLayout root;
   private WebView web;
@@ -328,8 +329,13 @@ public class MainActivity extends Activity {
 
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, String url) {
-        // Stay on the dashboard: anything off-origin is ignored rather than opened.
-        return !ServerAddress.sameOrigin(url, origin);
+        // Stay on the dashboard: anything off-origin is ignored rather than opened, except the sign-in page of Home
+        // Assistant, which comes back by itself.
+        if (ServerAddress.sameOrigin(url, origin)) return false;
+        if (!ServerAddress.isSignIn(url, origin)) return true;
+        // A sign-in left there must not keep the frame away from the dashboard.
+        handler.postDelayed(reload, SIGN_IN_MS);
+        return false;
       }
 
       @Override
@@ -359,7 +365,7 @@ public class MainActivity extends Activity {
     });
 
     changeServer = new Button(this);
-    changeServer.setText("Changer l'adresse du serveur");
+    changeServer.setText(SetupScreen.tr("Change the server address", "Changer l’adresse du serveur"));
     changeServer.setAllCaps(false);
     changeServer.setTextSize(18);
     changeServer.setVisibility(View.GONE);
@@ -463,7 +469,8 @@ public class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
-    // Home screen: back never leaves the dashboard, it only closes the address screen.
+    // Home screen: back never leaves the dashboard, it only closes the address screen or the sign-in page.
     if (setup != null && origin != null) closeSetup();
+    else if (setup == null && !trusted()) load();
   }
 }

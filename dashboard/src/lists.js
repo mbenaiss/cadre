@@ -2,10 +2,11 @@
 import * as ha from './ha.js';
 import { REMINDERS, SHOPPING } from './config.js';
 import { emit } from './app.js';
+import { tr } from './i18n.js';
 
 export const LISTS = [
-  { id: REMINDERS, name: 'Rappels', icon: 'bell' },
-  { id: SHOPPING, name: 'Courses', icon: 'cart' },
+  { id: REMINDERS, name: tr('Reminders', 'Rappels'), icon: 'bell' },
+  { id: SHOPPING, name: tr('Shopping', 'Courses'), icon: 'cart' },
 ].filter((l) => l.id);
 export const items = {};
 

@@ -1,7 +1,9 @@
 package io.github.mbenaiss.cadre;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLDecoder;
 import java.util.Locale;
 
 /** Parsing of the typed server address and origin comparison. No Android dependency, see test.sh. */
@@ -29,6 +31,22 @@ final class ServerAddress {
   static boolean sameOrigin(String url, String origin) {
     String a = originOf(url);
     return a != null && a.equals(originOf(origin));
+  }
+
+  /** True for the sign-in page of Home Assistant that returns to our server. */
+  static boolean isSignIn(String url, String origin) {
+    if (originOf(url) == null) return false;
+    int query = url.indexOf('?');
+    if (query < 0 || !url.substring(0, query).endsWith("/auth/authorize")) return false;
+    for (String part : url.substring(query + 1).split("&")) {
+      if (!part.startsWith("redirect_uri=")) continue;
+      try {
+        return sameOrigin(URLDecoder.decode(part.substring("redirect_uri=".length()), "UTF-8"), origin);
+      } catch (UnsupportedEncodingException | IllegalArgumentException e) {
+        return false;
+      }
+    }
+    return false;
   }
 
   private static String originOf(String url) {

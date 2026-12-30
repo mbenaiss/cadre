@@ -1,16 +1,17 @@
 // Full-screen layer shown before the dashboard: the code that gives this screen its token, or the wait for the server.
 import { API_URL, setHubToken } from './ha.js';
 import { $, $$ } from './app.js';
+import { LANG, keepLanguage, tr } from './i18n.js';
 import { icon } from './icons.js';
 
 const LENGTH = 6;
 const ERRORS = {
-  wrong_code: 'Ce code n’est pas le bon. Vérifie-le et recommence.',
-  too_many_attempts: 'Trop d’essais. Lance « cadre pair » sur le serveur pour obtenir un nouveau code.',
-  expired: 'Ce code a expiré. Lance « cadre pair » sur le serveur pour en obtenir un nouveau.',
-  unreachable: 'Le serveur ne répond pas. Vérifie qu’il est démarré, puis recommence.',
+  wrong_code: tr('This is not the right code. Check it and try again.', 'Ce code n’est pas le bon. Vérifie-le et recommence.'),
+  too_many_attempts: tr('Too many tries. Run “cadre pair” on the server for a new code.', 'Trop d’essais. Lance « cadre pair » sur le serveur pour obtenir un nouveau code.'),
+  expired: tr('This code has expired. Run “cadre pair” on the server for a new one.', 'Ce code a expiré. Lance « cadre pair » sur le serveur pour en obtenir un nouveau.'),
+  unreachable: tr('The server does not answer. Check that it is running, then try again.', 'Le serveur ne répond pas. Vérifie qu’il est démarré, puis recommence.'),
 };
-export const pairingError = (code) => ERRORS[code] || 'L’association a échoué. Recommence dans un instant.';
+export const pairingError = (code) => ERRORS[code] || tr('Pairing failed. Try again in a moment.', 'L’association a échoué. Recommence dans un instant.');
 
 async function askToken(code) {
   let r;
@@ -22,30 +23,41 @@ async function askToken(code) {
   return data.token;
 }
 
-function open(html) {
+export function openLayer(html, cls = '') {
   const el = $('#pair');
   el.innerHTML = html;
-  el.classList.add('is-open');
+  el.className = 'pair is-open ' + cls;
   // The page is alive: index.html must not reload it while someone types the code.
   window.CadreReady = true;
   return el;
 }
 export function closeLayer() { const el = $('#pair'); el.classList.remove('is-open'); el.innerHTML = ''; }
 
+const LANGUAGES = [['en', 'English'], ['fr', 'Français']];
+export const languageHTML = () => '<div class="pair-lang">' + LANGUAGES.map(([id, name]) => '<button type="button" data-lang="' + id + '" class="' + (id === LANG ? 'is-on' : '') + '">' + name + '</button>').join('') + '</div>';
+/** `before` tells the server, once this screen may talk to it. */
+export function bindLanguage(el, before = async () => {}) {
+  $$('[data-lang]', el).forEach((b) => b.addEventListener('click', async () => {
+    await before(b.dataset.lang).catch(() => {});
+    if (keepLanguage(b.dataset.lang)) location.reload();
+  }));
+}
+
 export function showWaiting(text) {
-  open('<div class="pair-wait"><div class="label">Cadre</div><h1 class="serif">' + text + '</h1><p>' + API_URL.replace(/^https?:\/\//, '') + '</p></div>');
+  openLayer('<div class="pair-wait"><div class="label">Cadre</div><h1 class="serif">' + text + '</h1><p>' + API_URL.replace(/^https?:\/\//, '') + '</p></div>');
 }
 
 let asking = null;
 /** Resolves once the server has given a token. */
 export function pair() {
   return (asking = asking || new Promise((resolve) => {
-    const el = open('<div class="pair-text"><div class="label">' + icon('lock', 18) + 'Première connexion</div><h1 class="serif">Associer le cadre</h1>' +
-      '<p>Tape le code à six chiffres que donne la commande « cadre pair ». Le serveur l’écrit aussi dans son journal au démarrage. Il reste valable 15 minutes.</p>' +
+    const el = openLayer('<div class="pair-text"><div class="label">' + icon('lock', 18) + tr('First connection', 'Première connexion') + '</div><h1 class="serif">' + tr('Pair the frame', 'Associer le cadre') + '</h1>' +
+      '<p>' + tr('Type the six digits shown at the end of the installation. For a new code, run “cadre pair” on the server.', 'Tape les six chiffres affichés à la fin de l’installation. Pour un nouveau code, lance « cadre pair » sur le serveur.') + '</p>' +
       '<div class="ps-code">' + '<i></i>'.repeat(LENGTH) + '</div><p class="ps-error" role="alert"></p>' +
-      '<p class="pair-server">Serveur : ' + API_URL.replace(/^https?:\/\//, '') + '</p></div>' +
+      '<p class="pair-server">' + tr('Server: ', 'Serveur : ') + API_URL.replace(/^https?:\/\//, '') + '</p></div>' +
       '<div class="ps-pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<button data-n="' + n + '">' + n + '</button>').join('') +
-      '<button class="ps-sms" data-clear>Effacer</button><button data-n="0">0</button><button data-del aria-label="Supprimer le dernier chiffre">' + icon('left', 34) + '</button></div>');
+      '<button class="ps-sms" data-clear>' + tr('Clear', 'Effacer') + '</button><button data-n="0">0</button><button data-del aria-label="' + tr('Delete the last digit', 'Supprimer le dernier chiffre') + '">' + icon('left', 34) + '</button></div>' + languageHTML());
+    bindLanguage(el);
     let code = '', busy = false;
     const draw = () => $$('.ps-code i', el).forEach((box, i) => { box.textContent = code[i] || ''; box.classList.toggle('is-next', i === code.length); });
     const error = (text) => { $('.ps-error', el).textContent = text; };

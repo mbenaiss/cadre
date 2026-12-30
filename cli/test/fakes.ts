@@ -3,54 +3,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 export const REPO = resolve(import.meta.dir, "../..");
-/** Long, like a real one, to see what it does to the screen. */
-export const TOKEN = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${"c2Fsb24tY2hhbWJyZS1jdWlzaW5l".repeat(5)}.kq3Yw7Zt1pXv`;
-export const HA_ADDRESS = "http://192.0.2.10:8123";
-export const FRAME_TOKEN = "jeton-du-cadre-du-salon";
-
-export const HOUSE = {
-  rooms: [{ name: "Salon", areas: ["salon"], temp: "sensor.salon_temperature", hum: "sensor.salon_humidite", light: "light.salon" },
-    { name: "Chambre de Zoe", areas: ["chambre_de_zoe"], temp: "sensor.zoe_temperature", light: "light.zoe", bedroom: true }],
-  lights: [{ id: "light.salon", name: "Salon" }, { id: "light.zoe", name: "Zoe" }],
-  calendars: [{ id: "calendar.famille", name: "Famille", color: "#D9382C" }],
-  doors: [{ id: "binary_sensor.porte_entree", name: "Porte d'entrée" }],
-  music: { configEntry: "01HZX3", players: [{ id: "media_player.salon", name: "Salon" }] },
-  features: { photos: true, metro: false, football: true },
-};
-
-/** Home Assistant, as far as the setup talks to it. */
-export function fakeHomeAssistant() {
-  return Bun.serve({
-    port: 0, hostname: "127.0.0.1",
-    fetch(req) {
-      const { pathname } = new URL(req.url);
-      if (pathname === "/manifest.json") return Response.json({ name: "Home Assistant", short_name: "Home Assistant" });
-      if (req.headers.get("authorization") !== `Bearer ${TOKEN}`) return new Response("401: Unauthorized", { status: 401 });
-      if (pathname === "/api/config") return Response.json({ version: "2026.12.1", location_name: "Maison Martin", time_zone: "Europe/Paris" });
-      return new Response("", { status: 404 });
-    },
-  });
-}
-
-/** The server of the frame, with the routes of the command. */
-export function fakeCadre(state: { seen?: string } = {}) {
-  return Bun.serve({
-    port: 0, hostname: "127.0.0.1",
-    fetch(req) {
-      const key = `${req.method} ${new URL(req.url).pathname}`;
-      if (key === "GET /health") return Response.json({ ok: true });
-      if (req.headers.get("authorization") !== `Bearer ${FRAME_TOKEN}`) return Response.json({ error: "unauthorized" }, { status: 401 });
-      if (key === "GET /config") return Response.json(HOUSE);
-      if (key === "POST /pair/new") return Response.json({ code: "042917", validMinutes: 15 });
-      if (key === "GET /icloud/state") return Response.json({ state: "login_required", account: null, syncedAt: null });
-      if (key === "GET /frame/seen") return Response.json({ at: state.seen ?? null });
-      return Response.json({ error: "not found" }, { status: 404 });
-    },
-  });
-}
-
 const DOCKER = `#!/bin/bash
-# Stands for docker: writes down its arguments, remembers what runs, and runs cli/main.ts here instead of in a container.
+# Stands for docker: writes down its arguments, and remembers what runs.
 printf '%s\\n' "docker $*" >>"$FAKE_DIR/log"
 state="$FAKE_DIR/state"
 case "$1 \${2:-}" in
@@ -65,34 +19,18 @@ case "$1 \${2:-}" in
     [[ -n "$image" ]] && grep -q CADRE_IMAGE compose.yml && echo "$image" || echo "ghcr.io/mbenaiss/cadre:latest" ;;
   "compose up")
     [[ -f "$FAKE_DIR/port-taken" ]] && { echo "Bind for 0.0.0.0:8787 failed: port is already allocated" >&2; exit 1; }
-    mkdir -p data/state; printf '%s' "$FAKE_FRAME_TOKEN" >data/state/frame-token; echo running >"$state" ;;
-  "compose ps")
-    [[ -f "$state" ]] || exit 0
-    [[ "$*" == *"--status running"* && "$(cat "$state")" != running ]] || echo 4f1c2d3e5a6b ;;
+    echo running >"$state"; echo "Container cadre Started" >&2 ;;
+  "compose exec") [[ -f "$state" ]] && echo 042917 || exit 1 ;;
   "compose down") rm -f "$state" ;;
   "compose logs") echo "Cadre listens on port 8787" ;;
   "image inspect") [[ "$*" == *-f* ]] && echo "1.4.0"; exit 0 ;;
   "image rm") exit 0 ;;
-  "run "*)
-    shift; vars=()
-    while (($#)); do
-      case "$1" in
-        bun) shift; break ;;
-        -e) vars+=("$2"); shift 2 ;;
-        -v) vars+=("CADRE_MOUNT=\${2%:/cadre}"); shift 2 ;;
-        *) shift ;;
-      esac
-    done
-    main="$1"; shift
-    # Docker gives the container a terminal of its own. Bun on macOS cannot wait for keys on /dev/tty, only on its real name.
-    if [[ -t 0 ]]; then exec <"/dev/$(ps -o tty= -p $$ | tr -d ' ')"; fi
-    exec env "\${vars[@]}" "$FAKE_BUN" --preload "$FAKE_REPO/cli/test/preload.ts" "\${main/\\/app/$FAKE_REPO}" "$@" ;;
   *) exit 1 ;;
 esac
 `;
 
 // All that the scripts may use besides the fakes: a docker, a sg or a sudo of this machine must stay out of reach.
-const TOOLS = ["awk", "bash", "cat", "chmod", "cmp", "cp", "curl", "env", "grep", "head", "ls", "mkdir", "mktemp", "mv", "ps", "readlink", "rm", "rmdir", "sed", "tail", "tr"];
+const TOOLS = ["awk", "bash", "cat", "chmod", "cmp", "cp", "curl", "env", "grep", "head", "ls", "mkdir", "mktemp", "mv", "readlink", "rm", "rmdir", "sed", "tail", "tr"];
 
 function freePort(): number {
   const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
@@ -112,7 +50,7 @@ export class Computer {
   readonly address = `http://192.0.2.30:${this.port}`;
   env: Record<string, string>;
 
-  constructor(servers: { ha?: number; cadre?: number } = {}) {
+  constructor() {
     mkdirSync(join(this.dir, "bin"), { recursive: true });
     mkdirSync(this.home);
     for (const tool of TOOLS) symlinkSync(Bun.which(tool)!, join(this.dir, "bin", tool));
@@ -123,13 +61,14 @@ export class Computer {
     this.command("route", `#!/bin/bash\necho "  interface: en0"\n`);
     this.command("ipconfig", `#!/bin/bash\necho 192.0.2.30\n`);
     this.command("ip", `#!/bin/bash\necho "192.0.2.1 via 192.0.2.254 dev eth0 src 192.0.2.30 uid 1000"\n`);
-    this.command("dscacheutil", `#!/bin/bash\n[[ "$5" == homeassistant.local ]] && printf 'name: homeassistant.local\\nip_address: 192.0.2.10\\n'\n`);
-    this.command("getent", `#!/bin/bash\n[[ "$2" == homeassistant.local ]] && echo "192.0.2.10 STREAM homeassistant.local"\n`);
+    // The server answers once docker has started it.
+    rmSync(join(this.dir, "bin/curl"));
+    this.command("curl", `#!/bin/bash\n[[ "$*" == *"/health" ]] || exec ${Bun.which("curl")} "$@"\n[[ -f "$FAKE_DIR/state" && ! -f "$FAKE_DIR/broken" ]] && echo '{"ok":true,"version":"1.4.0"}' || exit 7\n`);
+    this.command("sleep", "#!/bin/bash\n");
     this.command("sudo", `#!/bin/bash\nprintf '%s\\n' "sudo $*" >>"$FAKE_DIR/log"\n`);
     this.env = {
       HOME: this.home, PATH: `${this.dir}/bin`, CADRE_INSTALL_PORT: String(this.port), LANG: "en_US.UTF-8", TERM: "xterm", NO_COLOR: "1", SHELL: "/bin/zsh",
-      CADRE_SOURCE_URL: `file://${this.source()}`, FAKE_DIR: this.dir, FAKE_BUN: process.execPath, FAKE_REPO: REPO, FAKE_FRAME_TOKEN: FRAME_TOKEN,
-      FAKE_HA: String(servers.ha ?? 9), FAKE_CADRE: String(servers.cadre ?? 9),
+      CADRE_SOURCE_URL: `file://${this.source()}`, FAKE_DIR: this.dir,
     };
   }
 

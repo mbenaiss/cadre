@@ -1,3 +1,4 @@
+import { LOCALE, tr } from './i18n.js';
 import { icon } from './icons.js';
 import { isNightHour, settings } from './settings.js';
 
@@ -5,19 +6,21 @@ export const $ = (s, r) => (r || document).querySelector(s);
 export const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const DAYS = tr(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']);
+const MONTHS = tr(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']);
 const pad = (n) => (n < 10 ? '0' : '') + n;
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const fmt = {
   time: (d) => pad(d.getHours()) + ':' + pad(d.getMinutes()),
-  hour: (d) => d.getHours() + ' h' + (d.getMinutes() ? ' ' + pad(d.getMinutes()) : ''),
-  day: (d) => JOURS[d.getDay()],
-  dayShort: (d) => JOURS[d.getDay()].slice(0, 3) + '.',
-  month: (d) => MOIS[d.getMonth()],
-  date: (d) => d.getDate() === 1 ? '1er' : String(d.getDate()),
-  long: (d) => JOURS[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()],
+  hour: (d) => tr(fmt.time(d), d.getHours() + ' h' + (d.getMinutes() ? ' ' + pad(d.getMinutes()) : '')),
+  day: (d) => DAYS[d.getDay()],
+  dayShort: (d) => DAYS[d.getDay()].slice(0, 3) + tr('', '.'),
+  month: (d) => MONTHS[d.getMonth()],
+  date: (d) => d.getDate() === 1 ? tr('1', '1er') : String(d.getDate()),
+  long: (d) => DAYS[d.getDay()] + ' ' + fmt.date(d) + ' ' + MONTHS[d.getMonth()],
   mins: (m) => {
     m = Math.max(0, Math.round(m));
     if (m < 60) return m + ' min';
@@ -26,13 +29,13 @@ export const fmt = {
   },
   rel: (d) => {
     const diff = Math.round((dayStart(d) - dayStart(new Date())) / 864e5);
-    if (diff === 0) return 'aujourd’hui';
-    if (diff === 1) return 'demain';
-    if (diff === -1) return 'hier';
-    if (diff > 1 && diff < 7) return JOURS[d.getDay()];
+    if (diff === 0) return tr('today', 'aujourd’hui');
+    if (diff === 1) return tr('tomorrow', 'demain');
+    if (diff === -1) return tr('yesterday', 'hier');
+    if (diff > 1 && diff < 7) return DAYS[d.getDay()];
     return fmt.long(d);
   },
-  n: (v, digits) => v == null ? '–' : v.toLocaleString('fr-FR', { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 }),
+  n: (v, digits) => v == null ? '–' : v.toLocaleString(LOCALE, { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 }),
 };
 export function dayStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
 export function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
@@ -79,7 +82,7 @@ export function sheet(html, opts) {
   opts = opts || {};
   const layer = $('#sheetLayer');
   layer.innerHTML = '<div class="sheet-scrim"></div><div class="sheet ' + (opts.cls || '') + '">' +
-    '<button class="sheet-x" data-close aria-label="Fermer">' + icon('x', 28) + '</button>' + html + '</div>';
+    '<button class="sheet-x" data-close aria-label="' + tr('Close', 'Fermer') + '">' + icon('x', 28) + '</button>' + html + '</div>';
   layer.classList.add('is-open');
   const close = () => { layer.classList.remove('is-open'); layer.innerHTML = ''; if (opts.onClose) opts.onClose(); };
   $('.sheet-scrim', layer).addEventListener('click', close);
@@ -113,9 +116,9 @@ export function takeover(key, opts) {
   setMode('day');
   const el = $('#takeover');
   el.innerHTML = '<div class="tk"><div class="tk-icon">' + icon(opts.icon, 88) + '</div>' +
-    '<div class="label label--light">Alerte · ' + fmt.time(new Date()) + '</div>' +
+    '<div class="label label--light">' + tr('Alert', 'Alerte') + ' · ' + fmt.time(new Date()) + '</div>' +
     '<h1 class="tk-huge">' + opts.title + '</h1><p class="tk-sub">' + opts.sub + '</p>' +
-    '<div><button class="tk-btn" data-ack>' + icon('check', 30) + '<span>J’ai vu</span></button></div></div>';
+    '<div><button class="tk-btn" data-ack>' + icon('check', 30) + '<span>' + tr('Got it', 'J’ai vu') + '</span></button></div></div>';
   el.classList.add('is-open');
   $('[data-ack]', el).onclick = () => { acked[key] = true; closeTakeover(); };
 }

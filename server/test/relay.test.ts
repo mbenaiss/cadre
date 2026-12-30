@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { type Link, relay } from "../src/ha-relay.ts";
 import { screen } from "./client.ts";
-import { fakeHomeAssistant } from "./fake-ha.ts";
+import { HA_TOKEN, fakeHomeAssistant } from "./fake-ha.ts";
 
 const serve = (haUrl: string, beatMs: number) => Bun.serve<Link>({
-  port: 0, hostname: "127.0.0.1", websocket: relay(haUrl, "jeton-du-cadre", undefined, beatMs),
+  port: 0, hostname: "127.0.0.1", websocket: relay("jeton-du-cadre", undefined, beatMs, () => ({ url: haUrl, token: HA_TOKEN, ready: true, locked: true })).websocket,
   fetch: (req, srv) => (srv.upgrade(req, { data: { state: "waiting" } }) ? undefined : new Response(null, { status: 400 })),
 });
 const signIn = async (url: string) => {
@@ -39,12 +39,10 @@ test("a Home Assistant that lost its power is noticed, although nothing closed",
 
 test("a quiet house is not a dead one", async () => {
   const ha = fakeHomeAssistant();
-  process.env.HA_TOKEN = ha.control.token;
   const cadre = serve(ha.url, 40), s = await signIn(cadre.url.origin);
   await Bun.sleep(250);
   s.send({ id: 1, type: "energy/get_prefs" });
   expect(await s.next()).toMatchObject({ id: 1, success: true });
-  delete process.env.HA_TOKEN;
   await cadre.stop(true);
   ha.stop();
 });

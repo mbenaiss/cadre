@@ -3,6 +3,8 @@ import type { ServerWebSocket } from "bun";
 import type { House } from "../src/discovery.ts";
 
 export const HA_TOKEN = "eyJ-jeton-longue-duree-de-la-maison";
+export const NEW_TOKEN = "eyJ-jeton-cree-par-la-connexion";
+export const SIGN_IN_CODE = "b7f1c4d2";
 export const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
 export const HOUSE: House = {
@@ -21,7 +23,8 @@ export const HOUSE: House = {
 
 export function fakeHomeAssistant(house: House = HOUSE, port = 0) {
   const seen = { http: [] as { method: string; path: string; auth: string | null; speech: string | null; bytes: number }[], ws: [] as string[] };
-  const control = { state: "RUNNING", token: HA_TOKEN };
+  const control = { state: "RUNNING", token: HA_TOKEN, given: [] as string[], revoked: [] as string[] };
+  const known = (token: unknown) => token === control.token || (typeof token === "string" && control.given.includes(token));
   const sockets = new Set<ServerWebSocket<{ known: boolean }>>();
   const answers = (type: string) => ({
     get_config: { state: control.state, location_name: "Maison" }, get_states: house.states, "config/area_registry/list": house.areas,
@@ -31,6 +34,17 @@ export function fakeHomeAssistant(house: House = HOUSE, port = 0) {
     port, hostname: "127.0.0.1",
     async fetch(req, srv) {
       const { pathname, search } = new URL(req.url);
+      if (pathname === "/manifest.json") return Response.json({ name: "Home Assistant", short_name: "Home Assistant" });
+      if (pathname === "/api/config") {
+        return known(req.headers.get("authorization")?.slice(7)) ? Response.json({ version: "2026.11.1", location_name: "Maison Martin", time_zone: "Europe/Paris" }) : new Response("401: Unauthorized", { status: 401 });
+      }
+      if (pathname === "/auth/token") {
+        const form = new URLSearchParams(await req.text());
+        if (form.get("action") === "revoke") { control.revoked.push(form.get("token")!); return new Response(); }
+        if (form.get("grant_type") !== "authorization_code" || form.get("code") !== SIGN_IN_CODE || !form.get("client_id")) return Response.json({ error: "invalid_request", error_description: "Invalid code" }, { status: 400 });
+        control.given.push("acces-court");
+        return Response.json({ access_token: "acces-court", refresh_token: "renouvellement", expires_in: 1800, token_type: "Bearer" });
+      }
       if (pathname === "/api/websocket") return srv.upgrade(req, { data: { known: false } }) ? undefined : new Response(null, { status: 400 });
       const auth = req.headers.get("authorization");
       seen.http.push({ method: req.method, path: pathname + search, auth, speech: req.headers.get("x-speech-content"), bytes: (await req.arrayBuffer()).byteLength });
@@ -53,12 +67,13 @@ export function fakeHomeAssistant(house: House = HOUSE, port = 0) {
         seen.ws.push(data);
         const m = JSON.parse(data);
         if (m.type === "auth") {
-          ws.data.known = m.access_token === control.token;
+          ws.data.known = known(m.access_token);
           ws.send(JSON.stringify(ws.data.known ? { type: "auth_ok", ha_version: "2026.11.1" } : { type: "auth_invalid", message: "Invalid access token or password" }));
           if (!ws.data.known) ws.close();
           return;
         }
-        ws.send(JSON.stringify({ id: m.id, type: "result", success: true, result: answers(m.type) ?? null }));
+        if (m.type === "auth/long_lived_access_token") control.given.push(NEW_TOKEN);
+        ws.send(JSON.stringify({ id: m.id, type: "result", success: true, result: m.type === "auth/long_lived_access_token" ? NEW_TOKEN : answers(m.type) ?? null }));
       },
     },
   });

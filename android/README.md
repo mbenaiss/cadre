@@ -1,5 +1,7 @@
 # Cadre for Android
 
+[Français](README.fr.md)
+
 A small kiosk app that shows your Cadre dashboard on a wall tablet or a photo frame running Android 6 or later.
 One APK for everyone: the server address is typed on the device, nothing has to be rebuilt.
 
@@ -8,9 +10,11 @@ One APK for everyone: the server address is typed on the device, nothing has to 
 1. Start the Cadre server and note its address.
 2. Copy `cadre.apk` to the device (download it in its browser, or use a USB stick or an SD card) and open it.
    Android asks you to allow installing from this source. With a cable, `adb install -r cadre.apk` works too.
-3. Open Cadre, type the server address (for example `192.168.1.10:8787`) and tap « Continuer ».
+3. Open Cadre, type the server address (for example `192.168.1.10:8787`) and tap **Continue**.
    `http://` and port `8787` are added when missing. An `https://` address without a port uses 443.
-4. Type the pairing code asked by the page. The server prints it in its log.
+4. Type the 6-digit code shown at the end of the installation, or by `cadre pair` on the server.
+
+The app follows the language of the device, English or French.
 
 The microphone permission is requested the first time voice search is used.
 
@@ -26,7 +30,7 @@ Cadre then starts with the device. Hold two fingers still on the screen for 1.5 
 ## Change server
 
 - The page can open the address screen with `window.CadreKiosk.openSetup()`.
-- When the server cannot be reached, a « Changer l'adresse du serveur » button appears after a few attempts.
+- When the server cannot be reached, a **Change the server address** button appears after a few attempts.
 - If another web page answers at the old address, clear the app storage in Android settings and open Cadre again.
 
 ## Build

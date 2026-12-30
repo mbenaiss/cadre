@@ -8,7 +8,7 @@ build:
 	cd dashboard && bun install --frozen-lockfile && bun run build
 
 test:
-	cd dashboard && bun test
+	cd dashboard && bun test && bun test --preload ./test/french.js
 	cd server && bun test
 	cd icloud && bun test
 	cd cli && bun test

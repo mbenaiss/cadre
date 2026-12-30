@@ -1,5 +1,7 @@
 # Cadre
 
+[Français](README.fr.md)
+
 A wall dashboard for [Home Assistant](https://www.home-assistant.io), made for an old tablet or an Android photo frame.
 
 ![The Today screen: time, weather, agenda, temperatures, lights and next trains](docs/media/today.png)
@@ -16,7 +18,7 @@ A wall dashboard for [Home Assistant](https://www.home-assistant.io), made for a
   server uses little memory and works on a Raspberry Pi.
 - **Stays at home.** No account and no telemetry. The Home Assistant token never leaves the server.
 
-The screens are in French. The installer, the `cadre` command and this documentation are also in English.
+Everything is in English and in French: the language is chosen on the screen.
 
 ## Install
 
@@ -29,16 +31,24 @@ You need a machine that stays on (Linux, a Raspberry Pi with a 64-bit system, or
 curl -fsSL https://raw.githubusercontent.com/mbenaiss/cadre/main/install.sh | bash
 ```
 
-It asks for the address of Home Assistant and for a token (Home Assistant, your profile, Security, Long-lived access
-tokens), then prints an address and a 6-digit code.
+It asks nothing, and ends with an address and a 6-digit code.
 
 **2. The screen**
 
 On the tablet, install `cadre.apk` from the [latest release](https://github.com/mbenaiss/cadre/releases/latest), open it,
-then type the address and the code. Any recent browser works too: open the address, type the code.
+then type the address and the code. Any recent browser works too, a phone included.
 
-That is all. `cadre` opens a menu to change anything later, `cadre pair` gives a code for another screen. Every command is
-in [cli/README.md](cli/README.md); the tablet is covered in [android/README.md](android/README.md).
+**3. The home**
+
+The screen finds Home Assistant on your network: sign in with your account, and the dashboard appears.
+
+| | |
+| --- | --- |
+| ![The screen found Home Assistant and offers to sign in](docs/media/setup.png) | ![Home, language and services in the settings](docs/media/services.png) |
+
+Everything else is in **Settings** on the screen: language, iCloud photos, next trains in Ile-de-France, football team,
+Proxmox, machines to watch, parcels, assistant. On the server, `cadre` has [five short commands](cli/README.md); the tablet
+is covered in [android/README.md](android/README.md).
 
 <details>
 <summary>Without the installer</summary>
@@ -47,17 +57,15 @@ in [cli/README.md](cli/README.md); the tablet is covered in [android/README.md](
 mkdir -p cadre/data && cd cadre
 curl -fsSLO https://raw.githubusercontent.com/mbenaiss/cadre/main/compose.yml
 curl -fsSL https://raw.githubusercontent.com/mbenaiss/cadre/main/.env.example -o .env && chmod 600 .env
-# fill HA_URL and HA_TOKEN in .env
-docker compose up -d && docker compose logs
+docker compose up -d && docker compose logs   # shows the code
 ```
 
 </details>
 
 ## Make it yours
 
-Nothing is required. To rename a room, choose the lights or add what cannot be guessed, write `data/config.json`: see
-[docs/configuration.md](docs/configuration.md). Next trains in Ile-de-France, a football team, Proxmox, the servers you
-watch, parcels and an assistant are turned on with `cadre features`.
+Nothing is required. To rename a room or choose what is shown, write `data/config.json`: see
+[docs/configuration.md](docs/configuration.md).
 
 ## How it works
 

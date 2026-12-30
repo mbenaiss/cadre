@@ -1,3 +1,5 @@
+import { tr } from './i18n.js';
+
 // The home, as described by GET /config. Every key is optional: what is missing stays empty here and its block is hidden.
 // These are live bindings filled by applyConfig(), which runs before any view is loaded.
 
@@ -29,7 +31,7 @@ const named = (v) => { const o = obj(v), id = entity(o.id); return id ? { ...o, 
 function room(v) {
   const o = obj(v), name = text(o.name);
   if (!name) return null;
-  const r = { name, short: text(o.short), areas: list(o.areas, (a) => text(a)), bedroom: typeof o.bedroom === 'boolean' ? o.bedroom : /chambre/i.test(name) };
+  const r = { name, short: text(o.short), areas: list(o.areas, (a) => text(a)), bedroom: typeof o.bedroom === 'boolean' ? o.bedroom : /chambre|bedroom|nursery/i.test(name) };
   ['temp', 'hum', 'co2', 'pm', 'light'].forEach((k) => { r[k] = entity(o[k]); });
   return r;
 }
@@ -54,7 +56,7 @@ export function applyConfig(json) {
   SCENES = list(c.scenes, named).map((s) => ({ ...s, icon: text(s.icon, 'sparkle'), moments: moments(s.moments) }));
   ALL_LIGHTS = entity(c.allLights);
   LIGHTS = list(c.lights, named);
-  if (ALL_LIGHTS && !LIGHTS.some((l) => l.id === ALL_LIGHTS)) LIGHTS.push({ id: ALL_LIGHTS, name: 'Tout' });
+  if (ALL_LIGHTS && !LIGHTS.some((l) => l.id === ALL_LIGHTS)) LIGHTS.push({ id: ALL_LIGHTS, name: tr('All', 'Tout') });
   MODES = list(c.modes, named).map((m) => ({ ...m, icon: text(m.icon, 'away') }));
   DOORS = list(c.doors, named);
   LEAKS = list(c.leaks, named);
@@ -71,7 +73,7 @@ export function applyConfig(json) {
   DAILY_RAIN = entity(w.dailyRain);
   CLOUDS = entity(w.clouds);
   AIR_QUALITY = entity(w.airQuality);
-  AIR_QUALITY_LABEL = text(w.airQualityLabel, 'Qualité de l’air');
+  AIR_QUALITY_LABEL = text(w.airQualityLabel, tr('Air quality', 'Qualité de l’air'));
   POLLEN = entity(w.pollen);
   POLLENS = list(w.pollens, named);
   WEATHER_CHIPS = list(w.chips, (v) => {
@@ -94,7 +96,7 @@ export function applyConfig(json) {
   SUBSCRIPTION_A = entity(e.subscription);
 
   const p = obj(c.purifier);
-  PURIFIER = { name: text(p.name, 'Purificateur') };
+  PURIFIER = { name: text(p.name, tr('Purifier', 'Purificateur')) };
   ['fan', 'climate', 'osc', 'night', 'focus', 'filter'].forEach((k) => { PURIFIER[k] = entity(p[k]); });
   VACUUM = entity(c.vacuum);
   REMINDERS = entity(obj(c.todo).reminders);
@@ -111,13 +113,14 @@ export function applyConfig(json) {
   STT = entity(obj(c.voice).stt);
 
   SERVICES_URL = page(obj(c.servers).servicesUrl);
-  METRO = { badge: text(obj(c.metro).badge, 'M'), label: text(obj(c.metro).label, 'Métro'), hideDestination: regex(obj(c.metro).hideDestination, NEVER) };
+  METRO = { badge: text(obj(c.metro).badge, 'M'), label: text(obj(c.metro).label, tr('Metro', 'Métro')), hideDestination: regex(obj(c.metro).hideDestination, NEVER) };
   FOOTBALL = { name: text(obj(c.football).name, 'Football') };
   const a = obj(c.assistant);
   ASSISTANT = {
     name: text(a.name, 'Assistant'), url: url(a.url),
     suggestions: Array.isArray(a.suggestions) ? list(a.suggestions, (s) => text(s))
-      : ['Quel temps fera-t-il demain ?', 'Quelles lumières sont allumées ?', 'Éteins toutes les lumières', 'Quelle est la pièce la plus chaude ?'],
+      : tr(['What’s the weather tomorrow?', 'Which lights are on?', 'Turn off all the lights', 'Which room is the warmest?'],
+        ['Quel temps fera-t-il demain ?', 'Quelles lumières sont allumées ?', 'Éteins toutes les lumières', 'Quelle est la pièce la plus chaude ?']),
   };
   PARCELS_URL = url(obj(c.parcels).url);
   FEATURES = {};

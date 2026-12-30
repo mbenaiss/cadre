@@ -1,5 +1,6 @@
 // Real-time departures of one platform of the Paris region, from IDFM PRIM stop-monitoring (SIRI Lite).
-import { env } from "./env.ts";
+import { language, tr } from "./lang.ts";
+import { secret } from "./settings.ts";
 
 export interface MetroConfig {
   /** « C01371 » (metro 1) or « STIF:Line::C01371: », from the open data of Île-de-France Mobilités. */
@@ -16,7 +17,7 @@ export interface MetroConfig {
   lineLabel?: string;
 }
 
-const KEY = env("IDFM_PRIM_KEY");
+const key = () => secret("IDFM_PRIM_KEY");
 const lineId = (c: MetroConfig) => /C\d+/.exec(c.line)?.[0] ?? c.line;
 const quayRef = (c: MetroConfig) => (String(c.quay).includes(":") ? String(c.quay) : `STIF:StopPoint:Q:${c.quay}:`);
 export const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -45,7 +46,7 @@ export const withoutLine = (t: string, label = "") =>
 
 async function incidents(c: MetroConfig, of: string): Promise<Incident[]> {
   if (reportsCache?.of === of && Date.now() - reportsCache.at < REPORTS_CACHE_MS) return reportsCache.data;
-  const r = await fetch(reportsUrl(c), { headers: { apikey: KEY }, signal: AbortSignal.timeout(8000) });
+  const r = await fetch(reportsUrl(c), { headers: { apikey: key() }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`PRIM line_reports ${r.status}`);
   const d = (await r.json()) as any;
   const now = Date.now(), stations = (c.stations ?? []).map(fold), short = (t: string) => withoutLine(t, c.lineLabel);
@@ -68,9 +69,9 @@ async function incidents(c: MetroConfig, of: string): Promise<Incident[]> {
       const names = [...new Set(objs.map((o: any) => (o.name ?? "").replace(/\s*\(.*\)$/, "")).filter(Boolean))];
       const end = Math.max(...(x.application_periods ?? []).map((p: any) => navitiaDate(p.end)));
       const until = isFinite(end) && end - now < 400 * 864e5
-        ? " jusqu’au " + new Date(end - 6 * 3600_000).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", ...(end - now > 365 * 864e5 ? { year: "numeric" } : {}) })
+        ? tr(" until ", " jusqu’au ") + new Date(end - 6 * 3600_000).toLocaleDateString(tr("en-GB", "fr-FR"), { timeZone: "Europe/Paris", day: "numeric", month: "long", ...(end - now > 365 * 864e5 ? { year: "numeric" } : {}) })
         : "";
-      out.push({ level: "warn", title, text: `${names.join(", ")} fermée${names.length > 1 ? "s" : ""}${until}` });
+      out.push({ level: "warn", title, text: `${names.join(", ")} ${tr("closed", names.length > 1 ? "fermées" : "fermée")}${until}` });
     }
   }
   out.sort((a, b) => (a.level === b.level ? 0 : a.level === "alert" ? -1 : 1));
@@ -79,13 +80,13 @@ async function incidents(c: MetroConfig, of: string): Promise<Incident[]> {
 }
 let cache: { at: number; of: string; data: { departures: Departure[]; incidents: Incident[]; updated: string } } | null = null;
 
-export const metroConfigured = (c?: Partial<MetroConfig>): c is MetroConfig => !!(KEY && c?.line && c.quay);
+export const metroConfigured = (c?: Partial<MetroConfig>): c is MetroConfig => !!(key() && c?.line && c.quay);
 
 const text = (v: unknown) => (Array.isArray(v) ? (v[0] as { value?: string })?.value : (v as { value?: string })?.value) ?? "";
 
 async function quay(c: MetroConfig) {
   const r = await fetch(`${URL_BASE}?MonitoringRef=${encodeURIComponent(quayRef(c))}&LineRef=${encodeURIComponent(`STIF:Line::${lineId(c)}:`)}`, {
-    headers: { apikey: KEY, Accept: "application/json" },
+    headers: { apikey: key(), Accept: "application/json" },
     signal: AbortSignal.timeout(8000),
   });
   if (r.status === 429) blockedUntil = Date.now() + Number(r.headers.get("retry-after") ?? 3600) * 1000;
@@ -100,7 +101,7 @@ export function pattern(source?: string): RegExp | null {
 
 export async function metro(c: MetroConfig) {
   // A config edited while running must not show the previous platform.
-  const of = JSON.stringify(c);
+  const of = JSON.stringify([c, language()]);
   if (cache?.of === of && Date.now() - cache.at < CACHE_MS) return cache.data;
   // Retrying while over quota would only push the reset further away.
   if (Date.now() < blockedUntil) throw new Error("PRIM quota exceeded");

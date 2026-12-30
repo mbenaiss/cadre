@@ -1,17 +1,21 @@
 # Configuration
 
+[Français](configuration.fr.md)
+
+Home Assistant, the language and the optional features are set on the screen, in **Settings**. This file is for the rest.
+
 The server reads your home from Home Assistant every five minutes. `data/config.json` corrects or completes what it found:
 every setting is optional, and a file with one line is enough.
 
 ```json
-{ "football": { "name": "Real Madrid", "teamId": "86" } }
+{ "rooms": [{ "name": "Living room", "areas": ["living_room"] }], "vacuum": null }
 ```
 
 - An object is merged with what was found, key by key.
-- A list replaces the one that was found: copy the current one with `cadre config --json`, then edit it.
+- A list replaces the one that was found: copy the current one from `data/state/discovered.json`, then edit it.
 - `null` hides a block: `"vacuum": null`.
 - The file is read again when it changes, without a restart, and the screens follow within two minutes. A mistake keeps the
-  previous settings in use; `cadre config` says where it is.
+  previous settings in use; `cadre logs` says where it is.
 
 [config.example.json](../config.example.json) shows every setting with realistic values.
 
@@ -41,7 +45,8 @@ every setting is optional, and a file with one line is enough.
 | `music.playlists`, `music.playlistScript` | playlists, and the script that starts them |
 | `servers.servicesUrl` | a page shown in the Servers tab |
 
-## Optional features
+## What the screen sets
 
-`cadre features` asks for what each one needs and writes it here, or in `.env` for a key: `metro`, `football`, `proxmox`,
-`homelab`, `parcels`, `assistant`. `features` turns one off without losing its settings: `"features": { "metro": false }`.
+What is written in `config.json` or in `.env` wins over the screen, which then shows it with a lock: `language` (`en` or
+`fr`), `metro`, `football`, `proxmox`, `homelab`, `parcels`, `assistant`, and `HA_URL`, `HA_TOKEN`, `IDFM_PRIM_KEY`,
+`PVE_TOKEN` in `.env`. What the screen saves is in `data/state/settings.json`, readable by the server only.

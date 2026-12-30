@@ -10,6 +10,7 @@ import { STATES } from '../icloud.js';
 import { sourceName } from '../labels.js';
 import { openSettings } from './settings.js';
 import { BUNDLE } from '../version.js';
+import { many, tr } from '../i18n.js';
 
 let list = [];
 // Without photos the slideshow is a clock.
@@ -190,20 +191,20 @@ async function render(el) {
   leave();
   const mine = visit;
   el.innerHTML = '<div class="photos"><div class="ph-head"><div><h2 class="serif ph-h">Photos</h2><p class="ph-sync"></p></div>' +
-    '<div class="ph-acts"><button class="btn" data-settings>' + icon('sliders', 20) + 'Régler</button><button class="btn btn--solid" data-show>' + icon('play', 20) + 'Diaporama</button></div></div>' +
+    '<div class="ph-acts"><button class="btn" data-settings>' + icon('sliders', 20) + tr('Adjust', 'Régler') + '</button><button class="btn btn--solid" data-show>' + icon('play', 20) + tr('Slideshow', 'Diaporama') + '</button></div></div>' +
     '<div class="ph-body"></div></div>';
   $('[data-show]', el).addEventListener('click', startAmbient);
   $('[data-settings]', el).addEventListener('click', () => openSettings('photos'));
   const [photos, st] = await Promise.all([loadList().catch(() => null), hub('/icloud/state').catch((e) => ({ state: e.code, sources: [] }))]);
   if (mine !== visit) return;
-  if (!photos) { $('.ph-h', el).textContent = 'Photos injoignables'; return; }
-  $('.ph-h', el).textContent = photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') : 'Aucune photo';
+  if (!photos) { $('.ph-h', el).textContent = tr('Photos unreachable', 'Photos injoignables'); return; }
+  $('.ph-h', el).textContent = photos.length ? many(photos.length, 'photo', 'photos', 'photo', 'photos') : tr('No photos', 'Aucune photo');
   const s = STATES[st.state] || STATES.error;
   $('.ph-sync', el).innerHTML = icon(s.icon, 22) + '<span>' + s.text(st) + '</span>';
   $('.ph-sync', el).classList.toggle('is-bad', !!s.bad);
   if (photos.length) gallery(el, mine);
-  else $('.ph-body', el).innerHTML = '<div class="ph-empty"><b class="serif">Choisis ce que le cadre affiche</b><p>Dans les réglages, coche un ou plusieurs albums iCloud, ou tes favoris. Les photos arrivent ici puis défilent quand personne ne touche l’écran.</p>' +
-    '<button class="btn btn--solid" data-pick>' + icon('photo', 20) + 'Choisir les albums</button></div>';
+  else $('.ph-body', el).innerHTML = '<div class="ph-empty"><b class="serif">' + tr('Choose what the frame shows', 'Choisis ce que le cadre affiche') + '</b><p>' + tr('In settings, tick one or more iCloud albums, or your favourites. The photos arrive here, then play when nobody is touching the screen.', 'Dans les réglages, coche un ou plusieurs albums iCloud, ou tes favoris. Les photos arrivent ici puis défilent quand personne ne touche l’écran.') + '</p>' +
+    '<button class="btn btn--solid" data-pick>' + icon('photo', 20) + tr('Choose albums', 'Choisir les albums') + '</button></div>';
   const pick = $('[data-pick]', el);
   if (pick) pick.addEventListener('click', () => openSettings('photos'));
 }
@@ -212,10 +213,10 @@ function gallery(el, mine) {
   const albums = [...new Map(list.map((p) => [albumKey(p), p])).entries()];
   if (!albums.some(([k]) => k === album)) album = '';
   const shown = album ? list.filter((p) => albumKey(p) === album) : list;
-  $('.ph-body', el).innerHTML = (albums.length > 1 ? '<div class="chips ph-albums"><button class="chip' + (album ? '' : ' is-on') + '" data-album="">Toutes</button>' +
+  $('.ph-body', el).innerHTML = (albums.length > 1 ? '<div class="chips ph-albums"><button class="chip' + (album ? '' : ' is-on') + '" data-album="">' + tr('All', 'Toutes') + '</button>' +
     albums.map(([k, p]) => '<button class="chip' + (k === album ? ' is-on' : '') + '" data-album="' + esc(k) + '">' + esc(sourceName(p)) + '</button>').join('') + '</div>' : '') +
-    '<div class="ph-scroll">' + byMonth(shown).map((g) => '<h3 class="serif">' + g.title + '<small>' + g.photos.length + ' photo' + (g.photos.length > 1 ? 's' : '') + '</small></h3><div class="ph-row">' +
-      g.photos.map((p) => '<button class="ph-item' + (settings.photoOrder === 'fixed' && settings.photoPinned === p.name ? ' is-pinned' : '') + '" data-name="' + p.name + '" aria-label="Photo du ' + fmt.long(new Date(p.taken)) + '" style="flex:' + (p.w / p.h).toFixed(3) + ' 1 ' + Math.round(200 * p.w / p.h) + 'px;max-width:' + Math.round(300 * p.w / p.h) + 'px"></button>').join('') + '</div>').join('') + '</div>';
+    '<div class="ph-scroll">' + byMonth(shown).map((g) => '<h3 class="serif">' + g.title + '<small>' + many(g.photos.length, 'photo', 'photos', 'photo', 'photos') + '</small></h3><div class="ph-row">' +
+      g.photos.map((p) => '<button class="ph-item' + (settings.photoOrder === 'fixed' && settings.photoPinned === p.name ? ' is-pinned' : '') + '" data-name="' + p.name + '" aria-label="' + tr('Photo from ', 'Photo du ') + fmt.long(new Date(p.taken)) + '" style="flex:' + (p.w / p.h).toFixed(3) + ' 1 ' + Math.round(200 * p.w / p.h) + 'px;max-width:' + Math.round(300 * p.w / p.h) + 'px"></button>').join('') + '</div>').join('') + '</div>';
   $$('[data-album]', el).forEach((b) => b.addEventListener('click', () => { album = b.dataset.album; leave(); gallery(el, visit); }));
   // Only what is near the screen is fetched: an album can hold hundreds of photos.
   observer = new IntersectionObserver((entries) => entries.filter((e) => e.isIntersecting).forEach((e) => {
@@ -232,8 +233,8 @@ function gallery(el, mine) {
 function detail(p) {
   const pinned = settings.photoOrder === 'fixed' && settings.photoPinned === p.name;
   let url = null;
-  sheet('<div class="ph-view"></div><h2 class="serif sheet-h">' + cap(fmt.long(new Date(p.taken))) + ' ' + new Date(p.taken).getFullYear() + '</h2><p class="ph-from">' + esc(sourceName(p)) + '. Pour la retirer du cadre, enlève-la de l’album sur l’iPhone.</p>' +
-    '<div class="sheet-actions"><button class="btn btn--solid" data-pin>' + icon('pin', 20) + (pinned ? 'Reprendre le diaporama' : 'Garder en image fixe') + '</button></div>', {
+  sheet('<div class="ph-view"></div><h2 class="serif sheet-h">' + cap(fmt.long(new Date(p.taken))) + ' ' + new Date(p.taken).getFullYear() + '</h2><p class="ph-from">' + esc(sourceName(p)) + tr('. To remove it from the frame, take it out of the album on the iPhone.', '. Pour la retirer du cadre, enlève-la de l’album sur l’iPhone.') + '</p>' +
+    '<div class="sheet-actions"><button class="btn btn--solid" data-pin>' + icon('pin', 20) + (pinned ? tr('Resume slideshow', 'Reprendre le diaporama') : tr('Pin this photo', 'Garder en image fixe')) + '</button></div>', {
     onClose: () => { if (url) URL.revokeObjectURL(url); },
     onMount: (box, close) => {
       photoUrl(p.name, 'half').then((u) => { url = u; const v = $('.ph-view', box); if (v) v.style.backgroundImage = 'url(' + u + ')'; else URL.revokeObjectURL(u); }).catch(() => {});
@@ -241,7 +242,7 @@ function detail(p) {
         setSetting('photoPinned', pinned ? '' : p.name);
         setSetting('photoOrder', pinned ? 'random' : 'fixed');
         close();
-        toast(pinned ? 'Le diaporama reprend' : 'Cette photo reste affichée en veille', { icon: 'photo' });
+        toast(pinned ? tr('Slideshow resumed', 'Le diaporama reprend') : tr('This photo now stays on when idle', 'Cette photo reste affichée en veille'), { icon: 'photo' });
         go('photos');
       });
     },

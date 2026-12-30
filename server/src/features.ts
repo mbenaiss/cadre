@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Json } from "./config.ts";
 import { DATA_DIR, env } from "./env.ts";
+import { secret } from "./settings.ts";
 
 export const OPTIONAL = ["photos", "metro", "football", "homelab", "proxmox", "assistant", "parcels"] as const;
 export type Feature = (typeof OPTIONAL)[number];
@@ -17,6 +18,8 @@ export function chosen(value = env("FEATURES")): Set<string> | null {
 export const teamId = (c: Json) => String(env("FOOTBALL_TEAM_ID") || c.football?.teamId || "");
 export const parcelsDb = (c: Json) => { const db = env("PARCELS_DB") || c.parcels?.db; return typeof db === "string" && db ? resolve(DATA_DIR, db) : ""; };
 
+export const assistantHere = () => !!Bun.which(env("CLAUDE_BIN") || "claude");
+
 /** The route answers here. Being set up is another matter: metro without a key answers « no_key ». */
 export function served(name: Feature, c: Json, only = chosen()): boolean {
   if (c.features?.[name] === false) return false;
@@ -28,11 +31,11 @@ export function served(name: Feature, c: Json, only = chosen()): boolean {
 export function features(c: Json, only = chosen()): Record<Feature, boolean> {
   const ready: Record<Feature, () => boolean> = {
     photos: () => true,
-    metro: () => !!(env("IDFM_PRIM_KEY") && c.metro?.line && c.metro?.quay),
+    metro: () => !!(secret("IDFM_PRIM_KEY") && c.metro?.line && c.metro?.quay),
     football: () => !!teamId(c),
     homelab: () => !!c.homelab?.length,
-    proxmox: () => !!(env("PVE_TOKEN") && c.proxmox?.hosts?.length),
-    assistant: () => !!Bun.which(env("CLAUDE_BIN") || "claude"),
+    proxmox: () => !!(secret("PVE_TOKEN") && c.proxmox?.hosts?.length),
+    assistant: () => assistantHere(),
     parcels: () => existsSync(parcelsDb(c)),
   };
   // The assistant and the parcels can run on another server.

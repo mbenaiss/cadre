@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
 import { ago, buildSlides, byMonth, caption, isMemory, order, slidesFor } from '../src/slides.js';
+import { tr } from '../src/i18n.js';
 
 const now = new Date(2026, 11, 27, 16, 42);
 const photo = (name, taken, w, h) => ({ name, taken: +taken, w: w || 1536, h: h || 2048 });
@@ -37,19 +38,19 @@ test('a fixed photo is the only slide, and the slideshow resumes when it is gone
 });
 
 test('ages read like a person would say them', () => {
-  assert.equal(ago(+new Date(2026, 11, 27, 1), now), 'Aujourd’hui');
-  assert.equal(ago(+new Date(2026, 11, 26, 23), now), 'Hier');
-  assert.equal(ago(+new Date(2026, 8, 20), now), 'Il y a trois mois');
-  assert.equal(ago(+new Date(2025, 11, 30), now), 'Il y a un an');
-  assert.equal(ago(plage.taken, now), 'Il y a deux ans');
+  assert.equal(ago(+new Date(2026, 11, 27, 1), now), tr('Today', 'Aujourd’hui'));
+  assert.equal(ago(+new Date(2026, 11, 26, 23), now), tr('Yesterday', 'Hier'));
+  assert.equal(ago(+new Date(2026, 8, 20), now), tr('Three months ago', 'Il y a trois mois'));
+  assert.equal(ago(+new Date(2025, 11, 30), now), tr('A year ago', 'Il y a un an'));
+  assert.equal(ago(plage.taken, now), tr('Two years ago', 'Il y a deux ans'));
 });
 
 test('captions of a pair', () => {
-  assert.deepEqual(caption([plage], now), { title: 'Il y a deux ans', date: '14 octobre 2024' });
-  assert.deepEqual(caption([plage, foret], now), { title: 'Il y a deux ans', date: 'Octobre 2024' });
-  assert.deepEqual(caption([plage, noel], now), { title: '', date: 'Octobre 2024 et décembre 2023' });
+  assert.deepEqual(caption([plage], now), { title: tr('Two years ago', 'Il y a deux ans'), date: tr('14 October 2024', '14 octobre 2024') });
+  assert.deepEqual(caption([plage, foret], now), { title: tr('Two years ago', 'Il y a deux ans'), date: tr('October 2024', 'Octobre 2024') });
+  assert.deepEqual(caption([plage, noel], now), { title: '', date: tr('October 2024 and December 2023', 'Octobre 2024 et décembre 2023') });
 });
 
 test('gallery months, newest first', () => {
-  assert.deepEqual(byMonth(all).map((g) => [g.title, g.photos.length]), [['Août 2026', 1], ['Octobre 2024', 2], ['Décembre 2023', 1]]);
+  assert.deepEqual(byMonth(all).map((g) => [g.title, g.photos.length]), [[tr('August 2026', 'Août 2026'), 1], [tr('October 2024', 'Octobre 2024'), 2], [tr('December 2023', 'Décembre 2023'), 1]]);
 });

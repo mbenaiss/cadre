@@ -1,4 +1,5 @@
-import { tr } from "./lang.ts";
+import { UserError } from "../../icloud/src/errors.ts";
+import { leagueName } from "./football.ts";
 
 /** Searches in public services, so that nobody has to look for a technical number. */
 
@@ -40,7 +41,7 @@ export async function destinations(line: string, quay: string, key: string, fetc
     return [...new Set(visits.map((v) => v?.MonitoredVehicleJourney?.DestinationName?.[0]?.value).filter((x) => typeof x === "string"))];
   } catch (e) {
     const { status } = e as { status?: number };
-    if (status === 401 || status === 403) throw new Error(tr("the key is refused by Ile-de-France Mobilités", "la clé est refusée par Île-de-France Mobilités"));
+    if (status === 401 || status === 403) throw new UserError("key_refused");
     // Some stops of the open data are unknown to the real-time service.
     if (status === 400 || status === 404) return [];
     throw e;
@@ -52,10 +53,10 @@ export type Team = { id: string; name: string; league: string };
 export async function findTeams(name: string, fetcher: Fetch = fetch): Promise<Team[]> {
   const query = new URLSearchParams({ query: name.trim(), type: "team", sport: "soccer", limit: "8" });
   const { items = [] } = await getJson(fetcher, `https://site.web.api.espn.com/apis/common/v3/search?${query}`, { "User-Agent": "cadre" });
-  return items.filter((t: any) => t?.id && t?.displayName).map((t: any) => ({ id: String(t.id), name: String(t.displayName), league: String(t.defaultLeagueSlug ?? "") }));
+  return items.filter((t: any) => t?.id && t?.displayName).map((t: any) => ({ id: String(t.id), name: String(t.displayName), league: leagueName(String(t.defaultLeagueSlug ?? "")) }));
 }
 
-/** Asks a Proxmox server its version with the token. Returns what is wrong, or undefined. */
+/** Asks a Proxmox server its version with the token. Returns the name of the problem, or undefined. */
 export async function proxmoxProblem(host: string, token: string, fetcher: Fetch = fetch): Promise<string | undefined> {
   try {
     const r = await fetcher(`https://${/:\d+$/.test(host) ? host : `${host}:8006`}/api2/json/version`, {
@@ -64,6 +65,6 @@ export async function proxmoxProblem(host: string, token: string, fetcher: Fetch
       tls: { rejectUnauthorized: false },
     } as RequestInit);
     if (r.ok) return undefined;
-    return r.status === 401 ? tr(`${host} refuses the token`, `${host} refuse le jeton`) : tr(`${host} answered ${r.status}`, `${host} a répondu ${r.status}`);
-  } catch { return tr(`${host} does not answer`, `${host} ne répond pas`); }
+    return r.status === 401 ? "token_refused" : "proxmox_unreachable";
+  } catch { return "proxmox_unreachable"; }
 }

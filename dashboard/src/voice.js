@@ -1,5 +1,6 @@
 import { HA_URL, token } from './ha.js';
 import { STT } from './config.js';
+import { LOCALE, tr } from './i18n.js';
 
 // Native capture in the kiosk (window.CadreKiosk) + Home Assistant speech-to-text.
 const K = () => window.CadreKiosk;
@@ -10,7 +11,7 @@ export const voiceAvailable = () => !!(STT && K() && K().startListening);
 // Records until the speaker pauses (or 8 s), then returns the transcription.
 export function listen(onLevel) {
   return new Promise((resolve, reject) => {
-    if (!K().startListening()) { reject(new Error('Micro indisponible')); return; }
+    if (!K().startListening()) { reject(new Error(tr('Mic unavailable', 'Micro indisponible'))); return; }
     const started = Date.now();
     let heard = false, quietSince = 0;
     const timer = setInterval(() => {
@@ -22,7 +23,7 @@ export function listen(onLevel) {
       if (!done) return;
       clearInterval(timer);
       const b64 = K().stopListening();
-      if (!heard) { reject(new Error('Je n’ai rien entendu')); return; }
+      if (!heard) { reject(new Error(tr('I didn’t hear anything', 'Je n’ai rien entendu'))); return; }
       transcribe(b64).then(resolve, reject);
     }, 100);
   });
@@ -38,11 +39,11 @@ async function transcribe(b64) {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + token(),
-      'X-Speech-Content': 'format=wav; codec=pcm; sample_rate=16000; bit_rate=16; channel=1; language=fr-FR',
+      'X-Speech-Content': 'format=wav; codec=pcm; sample_rate=16000; bit_rate=16; channel=1; language=' + LOCALE,
     },
     body: bytes,
   });
   const d = await r.json();
-  if (!r.ok || d.result !== 'success' || !d.text) throw new Error('Pas compris, réessaie');
+  if (!r.ok || d.result !== 'success' || !d.text) throw new Error(tr('Not understood, try again', 'Pas compris, réessaie'));
   return d.text.replace(/[.!?]+$/, '');
 }

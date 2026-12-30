@@ -8,10 +8,9 @@ RUN bun run build
 WORKDIR /app
 COPY server/ server/
 COPY icloud/ icloud/
-COPY cli/ cli/
 # No tests, nor the fonts that only browsers without woff2 would load.
-RUN rm -rf server/test icloud/test cli/test \
-  && find server icloud cli -name '*.test.ts' -delete \
+RUN rm -rf server/test icloud/test \
+  && find server icloud -name '*.test.ts' -delete \
   && find dashboard/dist -name '*.woff' -delete
 
 FROM oven/bun:1.4.2-alpine
@@ -19,7 +18,6 @@ LABEL org.opencontainers.image.source=https://github.com/mbenaiss/cadre
 WORKDIR /app/server
 COPY --from=build /app/dashboard/dist /app/dashboard/dist
 COPY --from=build /app/icloud /app/icloud
-COPY --from=build /app/cli /app/cli
 COPY --from=build /app/server /app/server
 COPY LICENSE THIRD_PARTY.md /app/
 COPY android/LICENSE-photo-frame-dashboard.txt /app/android/

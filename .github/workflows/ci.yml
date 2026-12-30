@@ -35,6 +35,10 @@ jobs:
       - name: Test
         working-directory: ${{ matrix.part }}
         run: bun test
+      - name: Test in French
+        if: matrix.part == 'dashboard'
+        working-directory: dashboard
+        run: bun test --preload ./test/french.js
       - name: Build
         if: matrix.part == 'dashboard'
         working-directory: dashboard

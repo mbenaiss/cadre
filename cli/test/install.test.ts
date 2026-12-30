@@ -1,33 +1,20 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Computer, FRAME_TOKEN, HA_ADDRESS, TOKEN, fakeCadre, fakeHomeAssistant } from "./fakes.ts";
+import { Computer } from "./fakes.ts";
 
-let ha: ReturnType<typeof fakeHomeAssistant>, cadre: ReturnType<typeof fakeCadre>, pc: Computer;
-beforeEach(() => { ha = fakeHomeAssistant(); cadre = fakeCadre(); pc = new Computer({ ha: ha.port, cadre: cadre.port }); });
-afterEach(() => { ha.stop(true); cadre.stop(true); pc.dispose(); });
+let pc: Computer;
+beforeEach(() => { pc = new Computer(); });
+afterEach(() => pc.dispose());
 
-const setUp = async () => {
-  expect((await pc.install(["--yes"])).code).toBe(0);
-  const r = await pc.cli(["setup", "--ha-url", HA_ADDRESS, "--token-stdin"], { stdin: `${TOKEN}\n` });
-  expect(r.err).toBe("");
-  expect(r.code).toBe(0);
-  return r;
-};
+const install = async () => { const r = await pc.install(); expect([r.err, r.code]).toEqual(["", 0]); return r; };
 
-test("the dry run shows the plan and writes nothing", async () => {
+test("the dry run says where and writes nothing", async () => {
   const r = await pc.install(["--dry-run"]);
   expect(r.code).toBe(0);
   expect(r.out).toContain(pc.cadre);
   expect(readdirSync(pc.home)).toEqual([]);
   expect(pc.log).not.toMatch(/pull|up|run/);
-});
-
-test("without a terminal nor --yes, nothing is installed", async () => {
-  const r = await pc.install();
-  expect(r.code).toBe(1);
-  expect(r.err).toContain("--yes");
-  expect(readdirSync(pc.home)).toEqual([]);
 });
 
 test("a download cut anywhere runs nothing", async () => {
@@ -51,7 +38,6 @@ test("installs the files, with the settings readable by the user only", async ()
   expect(pc.read(".env")).toContain(`CADRE_USER=${process.getuid!()}:${process.getgid!()}`);
   expect(existsSync(join(pc.cadre, "data"))).toBe(true);
   expect(statSync(pc.bin).mode & 0o111).toBe(0o111);
-  expect(r.out).toContain("cadre setup");
   expect(r.out).toContain(".zshrc");
   expect((await pc.cli(["--help"])).out).toContain("cadre pair");
 });
@@ -60,44 +46,17 @@ test("works when it is piped, and speaks French", async () => {
   const text = await Bun.file(join(pc.source(), "install.sh")).text();
   const r = await pc.run("/dev/stdin", ["--yes"], { stdin: text, env: { LANG: "fr_FR.UTF-8" } });
   expect(r.code).toBe(0);
-  expect(r.out).toContain("Ce qui va être fait");
+  expect(r.out).toContain("Sur l'écran");
   expect(existsSync(pc.bin)).toBe(true);
 });
 
-test("the setup of a script writes the token to .env and nowhere else", async () => {
-  const r = await setUp();
-  expect(pc.read(".env")).toContain(`HA_TOKEN=${TOKEN}\n`);
-  expect(pc.read(".env")).toContain(`HA_URL=${HA_ADDRESS}\n`);
-  expect(statSync(join(pc.cadre, ".env")).mode & 0o777).toBe(0o600);
-  expect(r.out).toContain("Maison Martin");
-  expect(r.out).toContain("2 room(s), 2 light(s), 1 calendar(s), 4 sensor(s), 1 music player(s)");
+test("the installation asks nothing, and ends with what to type on the screen", async () => {
+  const r = await install();
+  expect(r.out).toContain(pc.address);
   expect(r.out).toContain("042 917");
-  expect(r.out).toContain(pc.address);
-  expect(r.out + r.err).not.toContain(TOKEN);
-  expect(pc.log).not.toContain(TOKEN);
-  expect(pc.log).not.toContain(FRAME_TOKEN);
-  // The container of the command cannot drive docker.
-  expect(pc.log).not.toContain("docker.sock");
-});
-
-test.each(["Darwin", "Linux"])("%s: homeassistant.local becomes the address that this machine finds", async (system) => {
-  pc.env.FAKE_UNAME = system;
-  await pc.install(["--yes"]);
-  // The name does not resolve in the container.
-  const r = await pc.cli(["setup", "--ha-url=http://homeassistant.local:8123", "--token-stdin"], { stdin: TOKEN });
-  expect(r.code).toBe(0);
-  expect(pc.read(".env")).toContain(`HA_URL=${HA_ADDRESS}\n`);
-  expect(r.out).toContain(pc.address);
-}, 20_000);
-
-test("a refused token changes nothing", async () => {
-  await pc.install(["--yes"]);
-  const before = pc.read(".env");
-  const r = await pc.cli(["setup", "--ha-url", HA_ADDRESS, "--token-stdin"], { stdin: "eyJhbGciOiJIUzI1NiJ9.incomplet" });
-  expect(r.code).toBe(1);
-  expect(r.err).toContain("refuses this token");
-  expect(pc.read(".env")).toBe(before);
-  expect(pc.log).not.toContain("compose up");
+  // Short enough to be read at a glance.
+  expect(r.out.trim().split("\n").length).toBeLessThan(18);
+  expect(pc.log).toContain("compose up -d");
 });
 
 test("a second run updates and keeps the settings and the folder", async () => {
@@ -105,7 +64,7 @@ test("a second run updates and keeps the settings and the folder", async () => {
   expect((await pc.install(["--yes", "--dir", elsewhere, "--image", "registry.example.org/cadre:beta"])).code).toBe(0);
   delete pc.env.CADRE_INSTALL_PORT;
   const env = join(elsewhere, ".env");
-  writeFileSync(env, `# ma maison\n${await Bun.file(env).text()}HA_TOKEN=${TOKEN}\n`);
+  writeFileSync(env, `# ma maison\n${await Bun.file(env).text()}IDFM_PRIM_KEY=Kq3Yw7Zt1pXvR8sM\n`);
   writeFileSync(join(elsewhere, "data/config.json"), `{"football":{"teamId":"86"}}`);
   const before = await Bun.file(env).text();
   writeFileSync(join(pc.source(), "compose.yml"), "services:\n  cadre:\n    image: ghcr.io/mbenaiss/cadre:latest\n    env_file: .env\n    restart: always\n");
@@ -118,7 +77,7 @@ test("a second run updates and keeps the settings and the folder", async () => {
   expect(existsSync(join(elsewhere, "compose.yml.bak"))).toBe(true);
   expect(existsSync(pc.cadre)).toBe(false);
   expect(pc.log).toContain("up -d --force-recreate");
-  expect(pc.log).toContain("registry.example.org/cadre:beta bun /app/cli/main.ts wait");
+  expect(r.out).not.toContain("042 917");
   // The update of the command itself takes the same way.
   expect((await pc.cli(["update"])).code).toBe(0);
   expect(await Bun.file(env).text()).toBe(before);
@@ -183,7 +142,7 @@ test("after the installation of docker, goes on in a session that may use it", a
 });
 
 test("options that make no sense are refused", async () => {
-  for (const args of [["--port", "abc"], ["--port", "99999"], ["--purge"], ["--ref", "a b"], ["--image", "x;y"], ["--dir"], ["--foo"]]) {
+  for (const args of [["--port", "abc"], ["--port", "99999"], ["--uninstall"], ["--ref", "a b"], ["--image", "x;y"], ["--dir"], ["--foo"]]) {
     expect((await pc.install(["--yes", ...args])).code).not.toBe(0);
   }
   expect(readdirSync(pc.home)).toEqual([]);
@@ -191,46 +150,34 @@ test("options that make no sense are refused", async () => {
 
 // --- the cadre command -------------------------------------------------------------------------------------------------
 
-test("status and pair print JSON alone, with the documented fields and no secret", async () => {
-  await setUp();
-  const s = await pc.cli(["status", "--json"]);
-  expect(JSON.parse(s.out)).toEqual({
-    service: { state: "running", answers: true, version: "1.4.0", image: "ghcr.io/mbenaiss/cadre:latest" },
-    address: pc.address,
-    homeAssistant: { url: HA_ADDRESS, ok: true, error: null, version: "2026.12.1" },
-    found: { rooms: 2, lights: 2, calendars: 1, sensors: 4, players: 1, scenes: 0, doors: 1 },
-    features: [{ id: "metro", on: false }, { id: "football", on: true }, { id: "proxmox", on: false }, { id: "homelab", on: false }, { id: "parcels", on: false }, { id: "assistant", on: false }],
-    frame: { paired: false, lastSeen: null },
-    icloud: { state: "login_required", syncedAt: null },
-    configProblems: [],
-  });
-  expect(s.code).toBe(0);
-  const p = await pc.cli(["pair", "--json"]);
-  expect(JSON.parse(p.out)).toEqual({ code: "042917", validMinutes: 15, address: pc.address, apk: "https://github.com/mbenaiss/cadre/releases/latest" });
-  for (const r of [s, p]) for (const secret of [TOKEN, FRAME_TOKEN]) expect(r.out + r.err).not.toContain(secret);
+test("alone, it says where the frame is and what it can do, in both languages", async () => {
+  await install();
+  const en = await pc.cli(), fr = await pc.cli([], { env: { LANG: "fr_FR.UTF-8" } });
+  expect([en.code, en.err]).toEqual([0, ""]);
+  expect(en.out).toStartWith(`Cadre 1.4.0  ${pc.address}\n`);
+  expect(en.out).toContain("connect a screen");
+  expect(fr.out).toContain("connecter un écran");
+  expect((await pc.cli(["features"])).code).toBe(2);
 });
 
-test("status before the setup says what is missing, with a failure code", async () => {
-  await pc.install(["--yes"]);
-  const r = await pc.cli(["status", "--json"]);
+test("pair gives a new code, and says when the server is stopped", async () => {
+  await install();
+  const r = await pc.cli(["pair"]);
+  expect(r.out).toContain(pc.address);
+  expect(r.out).toContain("042 917");
+  rmSync(join(pc.dir, "state"));
+  const stopped = await pc.cli(["pair"]);
+  expect([stopped.code, stopped.out]).toEqual([1, ""]);
+  expect(stopped.err).toContain("cadre restart");
+  expect((await pc.cli()).out).toContain("Cadre is stopped");
+});
+
+test("a server that starts and dies shows its log", async () => {
+  await install();
+  pc.flag("broken");
+  const r = await pc.cli(["restart"]);
   expect(r.code).toBe(1);
-  expect(JSON.parse(r.out)).toMatchObject({ service: { state: "absent", answers: false }, homeAssistant: { error: "not_set" }, found: null, icloud: null });
-  expect(JSON.parse((await pc.cli(["pair", "--json"])).out)).toMatchObject({ fix: "cadre restart" });
-});
-
-test("a feature turned on by a script restarts the server, and its key goes through standard input", async () => {
-  await setUp();
-  const key = "Kq3Yw7Zt1pXvR8sM";
-  const shown = await pc.cli(["features", "on", "metro", `IDFM_PRIM_KEY=${key}`, "metro.line=C01371", "metro.quay=22097"]);
-  expect(shown.code).toBe(1);
-  expect(shown.err).toContain("IDFM_PRIM_KEY=-");
-
-  const r = await pc.cli(["features", "on", "metro", "IDFM_PRIM_KEY=-", "metro.line=C01371", "metro.quay=22097", "--json"], { stdin: `${key}\n` });
-  expect(r.code).toBe(0);
-  expect(JSON.parse(r.out)).toEqual({ id: "metro", on: true });
-  expect(pc.read(".env")).toContain(`IDFM_PRIM_KEY=${key}`);
-  expect(JSON.parse(pc.read("data/config.json"))).toEqual({ metro: { line: "C01371", quay: "22097" } });
-  expect(pc.log.trimEnd().split("\n").at(-1)).toContain("main.ts wait");
+  expect(r.err).toContain("Cadre listens on port");
 });
 
 test("a port that is taken is refused before anything is written", async () => {
@@ -242,36 +189,34 @@ test("a port that is taken is refused before anything is written", async () => {
 });
 
 test("a port already taken is explained", async () => {
-  await pc.install(["--yes"]);
   pc.flag("port-taken");
-  const r = await pc.cli(["setup", "--ha-url", HA_ADDRESS, "--token-stdin"], { stdin: TOKEN });
+  const r = await pc.install();
   expect(r.code).toBe(1);
   expect(r.err).toContain("CADRE_PORT");
 });
 
 test("uninstall keeps the data, purge deletes it only after a yes", async () => {
-  await setUp();
+  await install();
   expect((await pc.cli(["uninstall"])).code).toBe(1);
   expect((await pc.cli(["uninstall", "--purge"])).err).toContain("--yes");
   expect(existsSync(pc.bin)).toBe(true);
   expect(pc.log).not.toContain("compose down");
 
-  const r = await pc.install(["--uninstall", "--yes"]);
-  expect(r.code).toBe(0);
+  expect((await pc.cli(["uninstall", "--yes"])).code).toBe(0);
   expect(pc.log).toContain("compose down");
   expect(existsSync(pc.bin)).toBe(false);
-  expect(pc.read(".env")).toContain(TOKEN);
+  expect(existsSync(join(pc.cadre, "data"))).toBe(true);
 
-  // The command is gone: the installer fetches it again.
+  await install();
   writeFileSync(join(pc.cadre, "photo-de-zoe.jpg"), "");
-  expect((await pc.install(["--uninstall", "--purge", "--yes"])).code).toBe(0);
+  expect((await pc.cli(["uninstall", "--purge", "--yes"])).code).toBe(0);
   expect(readdirSync(pc.cadre)).toEqual(["photo-de-zoe.jpg"]);
 });
 
 test("a variable exported by the shell does not replace the one of .env", async () => {
-  await setUp();
+  await install();
   pc.command("docker", `#!/bin/bash\necho "TZ=[\${TZ-unset}] TOKEN=[\${HA_TOKEN-unset}]" >&2\nexit 1\n`);
-  const r = await pc.cli(["logs", "-n", "5"], { env: { TZ: "Asia/Tokyo", HA_TOKEN: "autre" } });
+  const r = await pc.cli(["logs"], { env: { TZ: "Asia/Tokyo", HA_TOKEN: "autre" } });
   expect(r.err).not.toContain("Tokyo");
   expect(r.err).not.toContain("autre");
 });

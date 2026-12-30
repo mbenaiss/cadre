@@ -1,12 +1,11 @@
 // Read-only view of a Proxmox cluster. PVE_TOKEN is an API token whose user only has the role PVEAuditor, for example
 // « cadre@pve!frame=... ».
-import { env } from "./env.ts";
+import { secret } from "./settings.ts";
 
-const TOKEN = env("PVE_TOKEN");
 const CACHE_MS = 20_000;
 let cache: { at: number; of: string; data: unknown } | null = null;
 
-export const proxmoxConfigured = (c?: { hosts?: string[] }) => !!(TOKEN && c?.hosts?.length);
+export const proxmoxConfigured = (c?: { hosts?: string[] }) => !!(secret("PVE_TOKEN") && c?.hosts?.length);
 
 async function call(hosts: string[], path: string): Promise<any> {
   let lastErr: unknown;
@@ -14,7 +13,7 @@ async function call(hosts: string[], path: string): Promise<any> {
   for (const host of hosts) {
     try {
       const r = await fetch(`https://${/:\d+$/.test(host) ? host : `${host}:8006`}/api2/json/${path}`, {
-        headers: { Authorization: `PVEAPIToken=${TOKEN}` },
+        headers: { Authorization: `PVEAPIToken=${secret("PVE_TOKEN")}` },
         signal: AbortSignal.timeout(6000),
         // Proxmox signs its own certificate.
         tls: { rejectUnauthorized: false },

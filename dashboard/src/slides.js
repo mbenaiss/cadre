@@ -1,6 +1,10 @@
 // Turns the photo list into slides. Pure functions, tested in test/slides.test.js.
-const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const NOMBRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
+import { tr } from './i18n.js';
+
+const MONTHS = tr(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']);
+const NUMBERS = tr(['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
+  ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']);
 const DAY = 864e5;
 
 export function shuffle(items, random) {
@@ -59,32 +63,33 @@ export function ago(taken, now) {
   const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const then = new Date(taken);
   const days = Math.round((midnight(now) - midnight(then)) / DAY);
-  if (days <= 0) return 'Aujourd’hui';
-  if (days === 1) return 'Hier';
-  if (days < 7) return 'Cette semaine';
-  if (days < 31) return days < 14 ? 'La semaine dernière' : 'Il y a ' + Math.floor(days / 7) + ' semaines';
+  if (days <= 0) return tr('Today', 'Aujourd’hui');
+  if (days === 1) return tr('Yesterday', 'Hier');
+  if (days < 7) return tr('This week', 'Cette semaine');
+  if (days < 31) return days < 14 ? tr('Last week', 'La semaine dernière') : tr(Math.floor(days / 7) + ' weeks ago', 'Il y a ' + Math.floor(days / 7) + ' semaines');
   let months = (now.getFullYear() - then.getFullYear()) * 12 + now.getMonth() - then.getMonth();
   // "Il y a deux ans" a few days early reads better than "il y a 23 mois".
-  if (months < 11) return months <= 1 ? 'Le mois dernier' : 'Il y a ' + (NOMBRES[months] || months) + ' mois';
+  if (months < 11) return months <= 1 ? tr('Last month', 'Le mois dernier') : tr((NUMBERS[months] || months) + ' months ago', 'Il y a ' + (NUMBERS[months] || months) + ' mois');
   const years = Math.max(1, Math.round(months / 12));
-  return 'Il y a ' + (NOMBRES[years] || years) + (years > 1 ? ' ans' : ' an');
+  return tr(years > 1 ? (NUMBERS[years] || years) + ' years ago' : 'A year ago',
+    'Il y a ' + (NUMBERS[years] || years) + (years > 1 ? ' ans' : ' an'));
 }
 
 export function caption(photos, now) {
   const first = new Date(photos[0].taken);
-  const months = photos.map((p) => { const d = new Date(p.taken); return MOIS[d.getMonth()] + ' ' + d.getFullYear(); });
+  const months = photos.map((p) => { const d = new Date(p.taken); return MONTHS[d.getMonth()] + ' ' + d.getFullYear(); });
   const sameDay = photos.every((p) => new Date(p.taken).toDateString() === first.toDateString());
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  if (sameDay) return { title: ago(photos[0].taken, now), date: (first.getDate() === 1 ? '1er' : first.getDate()) + ' ' + months[0] };
+  if (sameDay) return { title: ago(photos[0].taken, now), date: (first.getDate() === 1 ? tr('1', '1er') : first.getDate()) + ' ' + months[0] };
   if (months.every((m) => m === months[0])) return { title: ago(photos[0].taken, now), date: cap(months[0]) };
-  return { title: '', date: cap(months.join(' et ')) };
+  return { title: '', date: cap(months.join(tr(' and ', ' et '))) };
 }
 
 export function byMonth(photos) {
   const groups = [];
   for (const p of photos.slice().sort((a, b) => b.taken - a.taken)) {
     const d = new Date(p.taken);
-    const title = MOIS[d.getMonth()].charAt(0).toUpperCase() + MOIS[d.getMonth()].slice(1) + ' ' + d.getFullYear();
+    const title = MONTHS[d.getMonth()].charAt(0).toUpperCase() + MONTHS[d.getMonth()].slice(1) + ' ' + d.getFullYear();
     const last = groups[groups.length - 1];
     if (last && last.title === title) last.photos.push(p);
     else groups.push({ title, photos: [p] });

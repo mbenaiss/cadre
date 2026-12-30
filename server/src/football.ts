@@ -1,15 +1,20 @@
 // Last result / live score / next fixture of one team from ESPN's public site API (no key). The id of a team is in the
 // address of its page: espn.com/soccer/team/_/id/86/real-madrid.
+import { language, tr } from "./lang.ts";
+
 const schedule = (team: string) => `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${encodeURIComponent(team)}/schedule`;
-const LEAGUES: Record<string, string> = {
+const leagues = (): Record<string, string> => ({
   "esp.1": "LaLiga",
-  "uefa.champions": "Ligue des champions",
-  "esp.copa_del_rey": "Coupe du Roi",
-  "esp.super_cup": "Supercoupe",
-  "club.friendly": "Amical",
-  "fifa.cwc": "Coupe du monde des clubs",
-  "uefa.super_cup": "Supercoupe d’Europe",
-};
+  "uefa.champions": tr("Champions League", "Ligue des champions"),
+  "esp.copa_del_rey": tr("Copa del Rey", "Coupe du Roi"),
+  "esp.super_cup": tr("Super Cup", "Supercoupe"),
+  "club.friendly": tr("Friendly", "Amical"),
+  "fifa.cwc": tr("Club World Cup", "Coupe du monde des clubs"),
+  "uefa.super_cup": tr("UEFA Super Cup", "Supercoupe d’Europe"),
+});
+
+/** For a list of teams: empty when the code of the league would say nothing to a person. */
+export const leagueName = (slug: string) => leagues()[slug] ?? (slug.includes(".w.") ? tr("Women", "Féminines") : "");
 
 export interface Side { name: string; short: string; logo: string; score: number | null; us: boolean }
 export interface Match {
@@ -17,7 +22,7 @@ export interface Match {
   detail: string; home: Side; away: Side; result: "W" | "D" | "L" | null;
 }
 
-let cache: { at: number; team: string; ttl: number; data: { last: Match | null; next: Match | null; live: Match | null } } | null = null;
+let cache: { at: number; of: string; ttl: number; data: { last: Match | null; next: Match | null; live: Match | null } } | null = null;
 
 function side(c: any, team: string): Side {
   const t = c.team ?? {};
@@ -41,7 +46,7 @@ function match(e: any, team: string): Match | null {
   const st = c.status?.type ?? {};
   const h = side(home, team), a = side(away, team);
   const m: Match = {
-    date: e.date, league: LEAGUES[e.league?.slug] ?? e.league?.abbreviation ?? e.league?.name ?? "",
+    date: e.date, league: leagues()[e.league?.slug] ?? e.league?.abbreviation ?? e.league?.name ?? "",
     venue: c.venue?.fullName ?? "", state: st.state ?? "pre", detail: c.status?.displayClock && st.state === "in" ? c.status.displayClock : st.shortDetail ?? "",
     home: h, away: a, result: null,
   };
@@ -89,7 +94,8 @@ async function events(url: string, team: string): Promise<Match[]> {
 }
 
 export async function football(team: string) {
-  if (cache?.team === team && Date.now() - cache.at < cache.ttl) return cache.data;
+  const of = team + language();
+  if (cache?.of === of && Date.now() - cache.at < cache.ttl) return cache.data;
   const all = (await Promise.all([events(schedule(team), team), events(`${schedule(team)}?fixture=true`, team)])).flat();
   const seen = new Set<string>();
   const ms = all.filter((m) => !seen.has(m.date + m.home.name) && seen.add(m.date + m.home.name))
@@ -102,6 +108,6 @@ export async function football(team: string) {
   ].map(withLogos));
   // Poll fast around kick-off so the live score and final result show up quickly.
   const soon = next && Date.parse(next.date) - now < 15 * 60_000;
-  cache = { at: now, team, ttl: live || soon ? 60_000 : 15 * 60_000, data: { last, next, live } };
+  cache = { at: now, of, ttl: live || soon ? 60_000 : 15 * 60_000, data: { last, next, live } };
   return cache.data;
 }

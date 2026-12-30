@@ -1,12 +1,16 @@
 import { API_URL, hubToken } from './ha.js';
+import { tr } from './i18n.js';
 
 const auth = () => ({ Authorization: 'Bearer ' + hubToken() });
 let onRefusedCb = () => {};
 /** Called when the server no longer knows the token of this frame. */
 export function onRefused(fn) { onRefusedCb = fn; }
 
-// Shown after « … injoignable : ».
-const MESSAGES = { unreachable: 'le serveur ne répond pas', unauthorized: 'le serveur a refusé ce cadre' };
+// Shown after an « … unreachable: » prefix.
+const MESSAGES = {
+  unreachable: tr('the server is not responding', 'le serveur ne répond pas'),
+  unauthorized: tr('the server refused this frame', 'le serveur a refusé ce cadre'),
+};
 export class HubError extends Error {
   constructor(code, status) { super(MESSAGES[code] || code); this.code = code; this.status = status; }
 }

@@ -3,10 +3,12 @@ import '@fontsource/instrument-serif/400.css';
 import '../css/base.css';
 import '../css/views.css';
 import * as ha from './ha.js';
-import { $, fitStage, on, start, mode } from './app.js';
+import { $, $$, fitStage, on, start, mode, toast } from './app.js';
 import { ASSISTANT, applyConfig, configText, emptyTabs } from './config.js';
 import { hub, onRefused } from './hub.js';
+import { LANG, keepLanguage, tr } from './i18n.js';
 import { closeLayer, pair, showWaiting } from './pairing.js';
+import { chooseHome, signInResult } from './setup.js';
 import { kiosk, onSettings, resolvedTheme, settings } from './settings.js';
 import { BUNDLE, bundleOf } from './version.js';
 
@@ -49,11 +51,12 @@ async function loadConfig() {
       if (standalone) return { config: saved, paired: false };
       await pair();
     }
-    if (!saved) showWaiting('Connexion au serveur du cadre…');
+    if (!saved) showWaiting(tr('Connecting to the server of the frame…', 'Connexion au serveur du cadre…'));
     try {
       // The first answer waits for Home Assistant to be read.
       const config = await hub('/config', undefined, { ms: saved ? 6000 : 20000 });
-      saveConfig(config);
+      // Without a house there is nothing to show while the server is down.
+      if (!config.setup) saveConfig(config);
       return { config, paired: true };
     } catch (e) {
       if (e.status === 401) {
@@ -61,7 +64,7 @@ async function loadConfig() {
         await pair();
       } else if (saved) return { config: saved, paired: true };
       else {
-        showWaiting('Le serveur ne répond pas. Nouvel essai dans quelques secondes…');
+        showWaiting(tr('The server does not answer. Trying again in a few seconds…', 'Le serveur ne répond pas. Nouvel essai dans quelques secondes…'));
         await wait(10000);
       }
     }
@@ -77,6 +80,8 @@ async function newBundle() {
 function watchUpdates(config) {
   const running = configText(config);
   setInterval(async () => {
+    // Someone is typing: a new page would lose the text.
+    if ($('.sheet-layer.is-open')) return;
     // Two separate checks: a frame whose token is refused must still receive a new version.
     const next = await hub('/config').catch(() => null);
     if (next && configText(next) !== running) { saveConfig(next); reload(); return; }
@@ -84,10 +89,21 @@ function watchUpdates(config) {
   }, CHECK_MS);
 }
 
+// index.html is written in French, and read before the language is known.
+function translatePage() {
+  document.documentElement.lang = LANG;
+  const names = { today: tr('Today', 'Aujourd’hui'), agenda: tr('Calendar', 'Agenda'), maison: tr('Home', 'Maison'), music: tr('Music', 'Musique'), photos: 'Photos', servers: tr('Servers', 'Serveurs'), settings: tr('Settings', 'Réglages') };
+  $$('#rail [data-go]').forEach((b) => { const name = names[b.dataset.go]; if (name) $('span', b).textContent = name; });
+  $('#offline').textContent = tr('Home Assistant is unreachable · reconnecting…', 'Home Assistant injoignable · reconnexion…');
+}
+
 async function boot() {
+  translatePage();
   fitStage();
   applyDisplay();
-  const { config, paired } = await loadConfig();
+  const signedIn = signInResult(), { config, paired } = await loadConfig();
+  if (keepLanguage(config.language)) { reload(); return; }
+  if (config.setup) { await chooseHome({ error: signedIn === 'done' ? '' : signedIn }); reload(); return; }
   applyConfig(config);
   emptyTabs().forEach((name) => $('[data-go="' + name + '"]').remove());
   const assistant = $('[data-go="agent"] span');
@@ -115,6 +131,7 @@ async function boot() {
   keepUnlocked();
   window.CadreReady = true;
   watchUpdates(config);
+  if (signedIn === 'done') toast(tr('Home Assistant is connected', 'Home Assistant est connecté'), { icon: 'home' });
   if (!paired) askAgain();
 }
 

@@ -1,10 +1,11 @@
 // WebSocket between a screen and Home Assistant. The screen signs in with the token of the frame, the server signs in
-// with HA_TOKEN, then passes on what ha-allow.ts lets through; the answers come back unchanged.
+// with its own, then passes on what ha-allow.ts lets through; the answers come back unchanged.
 import type { ServerWebSocket, WebSocketHandler } from "bun";
-import { env } from "./env.ts";
 import { allowed } from "./ha-allow.ts";
 import { socketUrl } from "./ha-session.ts";
+import { tr } from "./lang.ts";
 import { same } from "./pairing.ts";
+import { homeAssistant } from "./settings.ts";
 
 export interface Link { state: "waiting" | "opening" | "ready"; home?: WebSocket; timer?: Timer; beat?: Timer; alive?: boolean }
 type Screen = ServerWebSocket<Link>;
@@ -13,12 +14,14 @@ const LOGIN_MS = 10_000;
 const BEAT_MS = 30_000;
 const POLICY = 1008, TRY_AGAIN = 1013;
 
-export function relay(haUrl: string, frameToken: string, script: () => string | undefined = () => undefined, beatMs = BEAT_MS): WebSocketHandler<Link> {
+/** `drop` sends every screen back to the start, for a Home Assistant that changed. */
+export function relay(frameToken: string, script: () => string | undefined = () => undefined, beatMs = BEAT_MS, house = homeAssistant): { websocket: WebSocketHandler<Link>; drop: () => void } {
+  const screens = new Set<Screen>();
   let warned = "";
   const warn = (message: string) => { if (message !== warned) console.warn(message); warned = message; };
 
   const open = (screen: Screen) => {
-    const link = screen.data, home = new WebSocket(socketUrl(haUrl));
+    const { url, token } = house(), link = screen.data, home = new WebSocket(socketUrl(url));
     link.home = home;
     link.state = "opening";
     home.binaryType = "arraybuffer";
@@ -27,7 +30,7 @@ export function relay(haUrl: string, frameToken: string, script: () => string | 
       if (link.state === "ready") { screen.send(data as string | ArrayBuffer); return; }
       let m: { type?: string };
       try { m = JSON.parse(String(data)); } catch { screen.close(TRY_AGAIN); return; }
-      if (m.type === "auth_required") home.send(JSON.stringify({ type: "auth", access_token: env("HA_TOKEN") }));
+      if (m.type === "auth_required") home.send(JSON.stringify({ type: "auth", access_token: token }));
       else if (m.type === "auth_ok") {
         clearTimeout(link.timer);
         link.state = "ready";
@@ -41,21 +44,22 @@ export function relay(haUrl: string, frameToken: string, script: () => string | 
         }, beatMs);
       } else {
         // Not « auth_invalid »: the token of the screen is right, the one of the server is not.
-        warn("Home Assistant refuses HA_TOKEN: create a new long-lived token");
+        warn("Home Assistant refuses the token of the server: connect it again from the settings of the frame");
         screen.close(TRY_AGAIN, "Home Assistant refused the server");
       }
     };
     home.addEventListener("pong" as "message", () => { link.alive = true; });
-    home.onerror = () => warn(`Home Assistant does not answer at ${haUrl}`);
+    home.onerror = () => warn(`Home Assistant does not answer at ${url}`);
     home.onclose = () => screen.close(TRY_AGAIN, "Home Assistant is away");
   };
 
-  return {
+  const websocket: WebSocketHandler<Link> = {
     maxPayloadLength: 4 * 1024 * 1024,
     // The first event holds every entity. Dropping a message would leave the screen wrong for ever: better start again.
     backpressureLimit: 16 * 1024 * 1024,
     closeOnBackpressureLimit: true,
     open(screen) {
+      screens.add(screen);
       screen.data.timer = setTimeout(() => screen.close(screen.data.state === "waiting" ? POLICY : TRY_AGAIN, "Too slow"), LOGIN_MS);
       screen.send('{"type":"auth_required","ha_version":"cadre"}');
     },
@@ -64,7 +68,7 @@ export function relay(haUrl: string, frameToken: string, script: () => string | 
       if (link.state === "ready") {
         const m = allowed(data, script());
         if (m && "text" in m) link.home!.send(m.text);
-        else if (m && typeof m.id === "number") screen.send(JSON.stringify({ id: m.id, type: "result", success: false, error: { code: "unauthorized", message: "Action non autorisée depuis cet écran" } }));
+        else if (m && typeof m.id === "number") screen.send(JSON.stringify({ id: m.id, type: "result", success: false, error: { code: "unauthorized", message: tr("This screen may not do that", "Action non autorisée depuis cet écran") } }));
         return;
       }
       let m: { type?: string; access_token?: unknown } | null = null;
@@ -74,10 +78,12 @@ export function relay(haUrl: string, frameToken: string, script: () => string | 
       screen.close(POLICY);
     },
     close(screen) {
+      screens.delete(screen);
       const { timer, beat, home } = screen.data;
       clearTimeout(timer);
       clearInterval(beat);
       if (home) { home.onclose = null; home.onerror = null; home.close(); }
     },
   };
+  return { websocket, drop() { for (const s of screens) s.close(TRY_AGAIN, "Home Assistant changed"); } };
 }

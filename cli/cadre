@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# The `cadre` command, installed into ~/.local/bin by install.sh. It only drives Docker: the questions, the checks and
-# the JSON are in cli/main.ts, run from the image of the server in a container that lives as long as the command.
-# Written for bash 3.2 (macOS).
+# The `cadre` command, installed into ~/.local/bin by install.sh. It drives Docker and nothing else: every setting is on
+# the frame. Written for bash 3.2 (macOS).
 set -euo pipefail
 
 # install.sh writes the real values on these two lines.
@@ -13,9 +12,6 @@ source_url="${CADRE_SOURCE_URL:-$source_url}"
 # Compose prefers the variables of the shell to the ones of .env: a TZ exported by the shell would win.
 unset HA_URL HA_TOKEN TZ CADRE_PORT CADRE_USER CADRE_IMAGE CADRE_FRAME_TOKEN CADRE_ORIGIN FEATURES IDFM_PRIM_KEY PVE_TOKEN
 
-# The same numbers as in cli/handoff.ts.
-readonly APPLY=80 MENU_SETUP=90 MENU_FEATURES=91 MENU_RESTART=92 MENU_LOGS=93 MENU_UPDATE=94 MENU_UNINSTALL=95
-
 lang="${CADRE_LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
 case "$lang" in [fF][rR]*) lang=fr ;; *) lang=en ;; esac
 tr_() { if [[ "$lang" == fr ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
@@ -23,54 +19,17 @@ say() { printf '%s\n' "$(tr_ "$1" "$2")"; }
 die() { printf 'cadre: %s\n' "$(tr_ "$1" "$2")" >&2; exit 1; }
 
 usage() {
-  if [[ "$lang" == fr ]]; then
-    cat <<'EOF'
-usage : cadre [commande] [options]
-
-Sans commande, un menu. Dans un terminal, une commande pose ses questions ; avec --json ou --yes, ou sans terminal,
-rien n'est demandé.
-
-  cadre setup                  Home Assistant, démarrage du serveur, puis connexion du cadre
-  cadre pair [--json]          un nouveau code pour connecter un écran
-  cadre status [--json]        serveur, adresse, Home Assistant, ce qui a été trouvé, fonctions, écran, iCloud
-  cadre features [--json]      les fonctions facultatives : métro, football, Proxmox, contrôles, colis, assistant
-  cadre features on <id> CLÉ=VALEUR...   sans question ; un secret s'écrit CLÉ=- et se donne sur l'entrée standard
-  cadre features off <id>
-  cadre config [--json]        vérifie data/config.json et montre la configuration utilisée
-  cadre update                 dernière version de l'image et de cette commande
+  say "  cadre pair        connect a screen
+  cadre update      latest version
   cadre restart
-  cadre logs [-n 100]          suit le journal ; avec -n, les dernières lignes seulement
-  cadre uninstall [--purge] [--yes]   retire le serveur et garde tes données ; --purge les supprime aussi
-  cadre version
-
-Sans question : cadre setup --ha-url http://192.0.2.10:8123 --token-stdin < fichier-du-jeton
-EOF
-  else
-    cat <<'EOF'
-usage: cadre [command] [options]
-
-Without a command, a menu. In a terminal, a command asks its questions; with --json or --yes, or without a terminal,
-nothing is asked.
-
-  cadre setup                  Home Assistant, starting the server, then connecting the frame
-  cadre pair [--json]          a new code to connect a screen
-  cadre status [--json]        server, address, Home Assistant, what was found, features, screen, iCloud
-  cadre features [--json]      the optional features: metro, football, Proxmox, checks, parcels, assistant
-  cadre features on <id> KEY=VALUE...    without a question; a secret is written KEY=- and given on standard input
-  cadre features off <id>
-  cadre config [--json]        checks data/config.json and shows the configuration in use
-  cadre update                 latest version of the image and of this command
-  cadre restart
-  cadre logs [-n 100]          follows the log; with -n, the last lines only
-  cadre uninstall [--purge] [--yes]      removes the server and keeps your data; --purge deletes them too
-  cadre version
-
-Without a question: cadre setup --ha-url http://192.0.2.10:8123 --token-stdin < token-file
-EOF
-  fi
+  cadre logs
+  cadre uninstall   keeps your data; --purge deletes it" \
+    "  cadre pair        connecter un écran
+  cadre update      dernière version
+  cadre restart     redémarrer
+  cadre logs        journal
+  cadre uninstall   garde tes données ; --purge les supprime"
 }
-
-# --- Docker ----------------------------------------------------------------------------------------------------------
 
 need_docker() {
   command -v docker >/dev/null || die "docker is not installed: run the install command again" "docker n'est pas installé : relance la commande d'installation"
@@ -89,8 +48,9 @@ need_install() {
 
 compose() { (cd "$CADRE_HOME" && docker compose "$@"); }
 
-# One setting of .env that is not a secret.
 setting() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$CADRE_HOME/.env" 2>/dev/null | tail -n 1 | tr -d "\"'\r"; }
+
+port() { local n; n="$(setting CADRE_PORT)" || true; printf '%s' "${n:-8787}"; }
 
 image() {
   local name
@@ -99,148 +59,58 @@ image() {
   printf '%s' "${name:-ghcr.io/mbenaiss/cadre:latest}"
 }
 
-running() { compose ps --status running -q 2>/dev/null | head -n 1; }
-
 ipv4() { grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' | grep -v '^127\.' | head -n 1; }
 
-# The address other devices of the house use. Asking for a route sends nothing on the network.
-lan_address() {
-  local card
+# Where the screens find this machine. Asking for a route sends nothing on the network.
+address() {
+  local card ip=""
   if [[ "$(uname -s)" == Darwin ]]; then
     card="$(route -n get default 2>/dev/null | awk '/interface:/ { print $2 }')" || true
-    [[ -n "$card" ]] && ipconfig getifaddr "$card" 2>/dev/null | ipv4
+    [[ -n "$card" ]] && ip="$(ipconfig getifaddr "$card" 2>/dev/null | ipv4)" || true
   else
-    { ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; hostname -I 2>/dev/null; } | ipv4
+    ip="$({ ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; hostname -I 2>/dev/null; } | ipv4)" || true
   fi
+  printf 'http://%s:%s' "${ip:-$(tr_ "<this machine>" "<cette machine>")}" "$(port)"
 }
 
-# The IPv4 address of a .local name: this machine can find it, a container cannot.
-resolve_local() {
-  local wait=""
-  if [[ "$(uname -s)" == Darwin ]]; then
-    dscacheutil -q host -a name "$1" 2>/dev/null | grep '^ip_address' | ipv4
-  else
-    command -v timeout >/dev/null && wait="timeout 5"
-    { $wait getent ahostsv4 "$1" 2>/dev/null || $wait avahi-resolve -4 -n "$1" 2>/dev/null; } | ipv4
-  fi
-}
+answers() { curl -fsS -m 3 "http://127.0.0.1:$(port)/health" 2>/dev/null; }
 
-# A secret typed here would show on the screen: it has to come from a file or another command.
-need_piped() {
-  [[ ! -t 0 ]] || die "this expects the secret on standard input, from a file: ... < file. To type it, run cadre $1 alone" "le secret est attendu sur l'entrée standard, depuis un fichier : ... < fichier. Pour le taper, lance cadre $1 seul"
-}
-
-resolved=""
-stdin_wanted=0
-# In a variable, because bash versions disagree on a tilde written in a replacement.
-tilde='~'
-
-# Runs cli/main.ts. Its arguments and its environment can be read by `docker inspect`: no secret goes there.
-helper() {
-  local id service=absent name version user_ids args=() json=0 a
-  id="$(running)" || true
-  if [[ -n "$id" ]]; then service=running; elif [[ -n "$(compose ps -aq 2>/dev/null)" ]]; then service=stopped; fi
-  for a in "$@"; do [[ "$a" == --json ]] && json=1; done
-  if [[ -t 0 && -t 1 && "$json" == 0 && "$stdin_wanted" == 0 ]]; then
-    args+=(-it)
-  elif [[ "$stdin_wanted" == 1 ]]; then
-    args+=(-i)
-  fi
-  # On the network of the server, its port answers whatever the firewall of this machine says.
-  [[ "$service" == running ]] && args+=(--network "container:$id")
-  [[ -n "${NO_COLOR:-}" ]] && args+=(-e "NO_COLOR=1")
-  name="$(image)"
-  version="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$name" 2>/dev/null)" || true
-  user_ids="$(setting CADRE_USER)"
-  docker run --rm ${args[@]+"${args[@]}"} \
-    --user "${user_ids:-$(id -u):$(id -g)}" --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-    -v "$CADRE_HOME:/cadre" \
-    -e "HOME=/tmp" -e "CADRE_LANGUAGE=$lang" -e "CADRE_HOME_SHOWN=${CADRE_HOME/#$HOME/$tilde}" \
-    -e "CADRE_HOST_ADDRESSES=$(lan_address || true)" -e "CADRE_RESOLVED=$resolved" \
-    -e "CADRE_SERVICE=$service" -e "CADRE_IMAGE_NAME=$name" -e "CADRE_VERSION=$version" \
-    "$name" bun /app/cli/main.ts "$@"
-}
-
-# --- Commands --------------------------------------------------------------------------------------------------------
-
-# Starts the server, or starts it again with the settings as they are now.
 start() {
+  local log i
   # Made here, else docker makes it and it belongs to root.
   mkdir -p "$CADRE_HOME/data"
-  compose up -d "$@" || die "docker could not start the server (see above). If the port is taken, change CADRE_PORT in $CADRE_HOME/.env" "docker n'a pas pu démarrer le serveur (voir ci-dessus). Si le port est pris, change CADRE_PORT dans $CADRE_HOME/.env"
-}
-
-check_started() {
-  [[ -n "$(running)" ]] && return 0
+  log="$(compose up -d "$@" 2>&1)" || { printf '%s\n' "$log" >&2; die "docker could not start the server. If the port is taken, change CADRE_PORT in $CADRE_HOME/.env" "docker n'a pas pu démarrer le serveur. Si le port est pris, change CADRE_PORT dans $CADRE_HOME/.env"; }
+  for ((i = 0; i < 60; i++)); do answers >/dev/null && return 0; sleep 0.5; done
   compose logs --tail 20 >&2 || true
-  die "the server stopped at once: the reason is above" "le serveur s'est arrêté aussitôt : la raison est ci-dessus"
+  die "the server does not answer: the reason is above" "le serveur ne répond pas : la raison est ci-dessus"
 }
 
-cmd_restart() {
-  start --force-recreate
-  check_started
-  helper wait
-}
-
-cmd_setup() {
-  local names="homeassistant.local" host="" name address prev="" scripted=0 a code=0
-  for a in "$@"; do
-    [[ "$prev" == --ha-url ]] && host="$a"
-    case "$a" in
-      --ha-url=*) host="${a#--ha-url=}"; scripted=1 ;;
-      --ha-url) scripted=1 ;;
-      --token-stdin) need_piped setup; stdin_wanted=1; scripted=1 ;;
-      --yes) scripted=1 ;;
-    esac
-    prev="$a"
-  done
-  if [[ "$scripted" == 0 && ! ( -t 0 && -t 1 ) ]]; then
-    die "setup needs a terminal; without one: cadre setup --ha-url <address> --token-stdin < token-file" "setup demande un terminal ; sans terminal : cadre setup --ha-url <adresse> --token-stdin < fichier-du-jeton"
+cmd_status() {
+  local health version
+  if health="$(answers)"; then
+    version="$(printf '%s' "$health" | sed -n 's/.*"version":"\([^"]*\)".*/ \1/p')"
+    printf 'Cadre%s  %s\n\n' "$version" "$(address)"
+  else
+    say "Cadre is stopped. Start it with: cadre restart" "Cadre est arrêté. Pour le démarrer : cadre restart"
+    printf '\n'
   fi
-  host="${host#*://}"; host="${host%%[:/]*}"
-  case "$host" in homeassistant.local) ;; *.local) names="$names $host" ;; esac
-  for name in $names; do
-    address="$(resolve_local "$name")" || true
-    [[ -n "$address" ]] && resolved="$resolved $name=$address"
-  done
-  helper setup-home "$@" || return $?
-  stdin_wanted=0
-  start
-  check_started
-  if [[ "$scripted" == 1 ]]; then helper setup-frame --yes || code=$?; else helper setup-frame || code=$?; fi
-  return "$code"
+  usage
 }
 
-cmd_features() {
-  local a code=0
-  for a in "$@"; do case "$a" in *=-) need_piped features; stdin_wanted=1 ;; esac; done
-  helper features "$@" || code=$?
-  [[ "$code" == "$APPLY" ]] || return "$code"
-  stdin_wanted=0
-  # A server that was never started stays so: setup starts it.
-  [[ -n "$(compose ps -aq 2>/dev/null)" ]] || return 0
-  # Only the JSON of the command goes to standard output.
-  cmd_restart >&2
+cmd_pair() {
+  local code
+  code="$(compose exec -T cadre bun src/pair.ts)" || die "the server does not answer: cadre restart" "le serveur ne répond pas : cadre restart"
+  printf '\n  %s   %s\n' "$(tr_ "On the screen" "Sur l'écran")" "$(address)"
+  printf '  %s   %s %s   %s\n\n' "$(tr_ "Code         " "Code       ")" "${code:0:3}" "${code:3}" "(15 min)"
 }
 
-cmd_logs() {
-  local lines=""
-  while (($#)); do
-    case "$1" in
-      -n) lines="${2:-}"; shift; shift || true ;;
-      -n*) lines="${1#-n}"; shift ;;
-      *) die "unknown option $1" "option inconnue : $1" ;;
-    esac
-  done
-  [[ -z "$lines" || "$lines" =~ ^[0-9]+$ ]] || die "-n needs a number" "-n demande un nombre"
-  if [[ -z "$lines" && -t 1 ]]; then compose logs --tail 200 -f; else compose logs --tail "${lines:-200}"; fi
-}
+cmd_logs() { if [[ -t 1 ]]; then compose logs --tail 200 -f; else compose logs --tail 200; fi; }
 
 cmd_update() {
   local file code=0
   file="$(mktemp)"
   curl -fsSL "$source_url/install.sh" -o "$file" || { rm -f "$file"; die "cannot download $source_url/install.sh" "impossible de télécharger $source_url/install.sh"; }
-  CADRE_SOURCE_URL="$source_url" bash "$file" --yes --dir "$CADRE_HOME" "$@" || code=$?
+  CADRE_LANGUAGE="$lang" CADRE_SOURCE_URL="$source_url" bash "$file" --yes --dir "$CADRE_HOME" ${1+"$@"} || code=$?
   rm -f "$file"
   return "$code"
 }
@@ -257,29 +127,20 @@ confirm() {
 }
 
 cmd_uninstall() {
-  local purge=0 dry=0 me name has_docker=1
+  local purge=0 name="" has_docker=1
   while (($#)); do
     case "$1" in
       --purge) purge=1 ;;
       --yes | -y) yes=1 ;;
-      --dry-run) dry=1 ;;
       *) die "unknown option $1" "option inconnue : $1" ;;
     esac
     shift
   done
-  me="$HOME/.local/bin/cadre"
-  say "This removes:" "Ceci retire :"
-  say "  the container of the server and its image" "  le conteneur du serveur et son image"
-  printf '  %s\n' "$me"
   if [[ "$purge" == 1 ]]; then
-    say "and DELETES for good $CADRE_HOME: settings, Home Assistant token, photos, iCloud session, paired screens" "et SUPPRIME définitivement $CADRE_HOME : réglages, jeton Home Assistant, photos, session iCloud, écrans connectés"
+    say "This removes Cadre and DELETES $CADRE_HOME for good: settings, keys, photos, iCloud session." "Ceci retire Cadre et SUPPRIME définitivement $CADRE_HOME : réglages, clés, photos, session iCloud."
+    confirm "$(tr_ "Type delete to go on:" "Tape supprimer pour continuer :")" "$(tr_ delete supprimer)" || die "nothing was changed" "rien n'a été changé"
   else
-    say "and keeps $CADRE_HOME (settings and data). Add --purge to delete it too." "et garde $CADRE_HOME (réglages et données). Ajoute --purge pour le supprimer aussi."
-  fi
-  if [[ "$dry" == 1 ]]; then say "Dry run: nothing was changed." "Simulation : rien n'a été changé."; return 0; fi
-  if [[ "$purge" == 1 ]]; then
-    confirm "$(tr_ "This cannot be undone. Type delete to go on:" "C'est irréversible. Tape supprimer pour continuer :")" "$(tr_ delete supprimer)" || die "nothing was changed" "rien n'a été changé"
-  else
+    say "This removes Cadre and keeps your data in $CADRE_HOME." "Ceci retire Cadre et garde tes données dans $CADRE_HOME."
     confirm "$(tr_ "Go ahead? [y/N]" "Continuer ? [o/N]")" "$(tr_ y o)" "$(tr_ Y O)" || die "nothing was changed" "rien n'a été changé"
   fi
 
@@ -287,13 +148,11 @@ cmd_uninstall() {
   if [[ -f "$CADRE_HOME/compose.yml" && -f "$CADRE_HOME/.env" ]]; then
     [[ "$has_docker" == 1 ]] || die "docker is not running, and the container cannot be removed without it: start it, then try again" "docker n'est pas démarré, et le conteneur ne peut pas être retiré sans lui : lance-le, puis réessaie"
     name="$(image)"
-    compose down || die "docker could not remove the container" "docker n'a pas pu retirer le conteneur"
-    if [[ "$purge" == 1 ]]; then purge_home "$name"; fi
-    docker image rm "$name" >/dev/null 2>&1 || true
-  elif [[ "$purge" == 1 ]]; then
-    purge_home ""
+    compose down >/dev/null 2>&1 || die "docker could not remove the container" "docker n'a pas pu retirer le conteneur"
   fi
-  rm -f "$me"
+  if [[ "$purge" == 1 ]]; then purge_home "$name"; fi
+  [[ -z "$name" ]] || docker image rm "$name" >/dev/null 2>&1 || true
+  rm -f "$HOME/.local/bin/cadre"
   say "Done." "C'est fait."
 }
 
@@ -309,48 +168,24 @@ purge_home() {
   rmdir "$CADRE_HOME" 2>/dev/null || say "$CADRE_HOME holds other files: they stay." "$CADRE_HOME contient d'autres fichiers : ils restent."
 }
 
-cmd_menu() {
-  local code
-  [[ -t 0 && -t 1 ]] || { usage >&2; exit 2; }
-  while :; do
-    code=0
-    helper menu || code=$?
-    case "$code" in
-      # In a subshell: a failure there must come back to the menu, not leave.
-      "$MENU_SETUP") (cmd_setup) || true ;;
-      "$MENU_FEATURES") (cmd_features) || true ;;
-      "$MENU_RESTART") (cmd_restart) || true ;;
-      # Ctrl-C ends the log and comes back to the menu.
-      "$MENU_LOGS") trap : INT; (cmd_logs) || true; trap - INT ;;
-      # Both replace or remove this very file.
-      "$MENU_UPDATE") cmd_update; return ;;
-      "$MENU_UNINSTALL") cmd_uninstall; return ;;
-      *) return "$code" ;;
-    esac
-  done
-}
-
 main() {
-  local command="${1:-menu}"
+  local command="${1:-status}"
   (($#)) && shift
   yes=0
   case "$command" in
     help | --help | -h) usage; return 0 ;;
     uninstall) cmd_uninstall "$@"; return ;;
     update) cmd_update "$@"; return ;;
-    menu | setup | pair | status | features | config | restart | logs | version | --version) ;;
+    status | pair | restart | logs) ;;
     *) printf 'cadre: %s\n\n' "$(tr_ "unknown command $command" "commande inconnue : $command")" >&2; usage >&2; return 2 ;;
   esac
   need_docker
   need_install
   case "$command" in
-    menu) cmd_menu ;;
-    setup) cmd_setup "$@" ;;
-    features) cmd_features "$@" ;;
-    restart) cmd_restart ;;
-    logs) cmd_logs "$@" ;;
-    --version) helper version ;;
-    *) helper "$command" "$@" ;;
+    status) cmd_status ;;
+    pair) cmd_pair ;;
+    restart) start --force-recreate; say "Cadre is running." "Cadre est démarré." ;;
+    logs) cmd_logs ;;
   esac
 }
 

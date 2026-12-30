@@ -2,6 +2,7 @@ import * as ha from '../ha.js';
 import * as C from '../config.js';
 import { $, $$, esc, refresh, register, toast } from '../app.js';
 import { icon } from '../icons.js';
+import { tr } from '../i18n.js';
 
 const fail = (e) => toast(e.message, { error: true, icon: 'x' });
 let selected = C.PLAYERS.length ? C.PLAYERS[0].id : '';
@@ -46,7 +47,7 @@ export function miniPlayer() {
   const np = nowPlaying(p);
   if (!np.title) {
     const lists = playlists.slice(0, 2).map((pl) => '<button class="chip" data-playlist="' + esc(pl.name) + '">' + icon('play', 18) + esc(pl.label) + '</button>').join('');
-    return '<div class="card mu-mini"><div class="label">' + icon('music', 18) + 'Musique · ' + esc(p.name) + '</div>' + (lists ? '<div class="chips">' + lists + '</div>' : '<p class="empty">Rien en cours</p>') + '</div>';
+    return '<div class="card mu-mini"><div class="label">' + icon('music', 18) + tr('Music · ', 'Musique · ') + esc(p.name) + '</div>' + (lists ? '<div class="chips">' + lists + '</div>' : '<p class="empty">' + tr('Nothing playing', 'Rien en cours') + '</p>') + '</div>';
   }
   return '<div class="card mu-mini">' + art(p.id, 'mu-art') +
     '<div class="mu-mini-txt"><div class="label">' + esc(p.name) + '</div><b>' + esc(np.title) + '</b><span>' + esc(np.artist) + '</span></div>' +
@@ -62,7 +63,7 @@ export function bindPlayer(el) {
 
 async function playPlaylist(name) {
   const pl = playlists.filter((x) => x.name === name)[0], target = maPlayer().id;
-  toast('Lancement de « ' + esc(pl.label) + ' »…', { icon: 'music' });
+  toast(tr('Starting ‘' + esc(pl.label) + '’…', 'Lancement de « ' + esc(pl.label) + ' »…'), { icon: 'music' });
   try {
     // A script of the house can do more, such as waking the speakers first.
     if (C.PLAYLIST_SCRIPT) {
@@ -104,7 +105,7 @@ function tintFor(url, done) {
 }
 
 // ------------------------------------------------------------ search (Music Assistant / YouTube Music)
-const KINDS = [['tracks', 'Titres'], ['artists', 'Artistes'], ['albums', 'Albums'], ['playlists', 'Playlists']];
+const KINDS = [['tracks', tr('Songs', 'Titres')], ['artists', tr('Artists', 'Artistes')], ['albums', 'Albums'], ['playlists', 'Playlists']];
 const RECENT_KEY = 'cadre.music.recent';
 let lastQuery = '';
 let results = null;
@@ -125,24 +126,24 @@ function itemHTML(item, kind) {
   const img = item.image ? '<img src="' + esc(thumb(item.image)) + '" alt="" onerror="this.remove()">' : '';
   return '<div class="ms-item"><button class="ms-play" data-uri="' + esc(item.uri) + '" data-type="' + esc(item.media_type) + '" data-name="' + esc(item.name) + '" data-who="' + esc(who) + '" data-img="' + esc(item.image || '') + '">' +
     '<span class="ms-art">' + img + icon(kind === 'artists' ? 'person' : 'music', 22) + '</span><span class="ms-txt"><b>' + esc(item.name) + '</b><i>' + esc(who) + '</i></span></button>' +
-    '<button class="ms-add" data-uri="' + esc(item.uri) + '" data-type="' + esc(item.media_type) + '" data-name="' + esc(item.name) + '" aria-label="Ajouter à la file">' + icon('plus', 22) + '</button></div>';
+    '<button class="ms-add" data-uri="' + esc(item.uri) + '" data-type="' + esc(item.media_type) + '" data-name="' + esc(item.name) + '" aria-label="' + tr('Add to queue', 'Ajouter à la file') + '">' + icon('plus', 22) + '</button></div>';
 }
 
 function paintResults(el) {
   const box = $('.mu-browse', el);
   if (!box) return;
-  if (results === 'loading') { box.innerHTML = '<p class="empty">Recherche de « ' + esc(lastQuery) + ' »…</p>'; return; }
-  if (results && results.error) { box.innerHTML = '<p class="empty">Recherche impossible : ' + esc(results.error) + '</p>'; return; }
+  if (results === 'loading') { box.innerHTML = '<p class="empty">' + tr('Searching for ‘' + esc(lastQuery) + '’…', 'Recherche de « ' + esc(lastQuery) + ' »…') + '</p>'; return; }
+  if (results && results.error) { box.innerHTML = '<p class="empty">' + tr('Search failed: ', 'Recherche impossible : ') + esc(results.error) + '</p>'; return; }
   if (results) {
     const html = KINDS.filter(([k]) => results[k] && results[k].length).map(([k, label]) =>
       '<section class="ms-sec"><div class="label">' + label + '</div><div class="ms-grid">' + results[k].map((i) => itemHTML(i, k)).join('') + '</div></section>').join('');
-    box.innerHTML = html || '<p class="empty">Aucun résultat pour « ' + esc(lastQuery) + ' ».</p>';
+    box.innerHTML = html || '<p class="empty">' + tr('No results for ‘' + esc(lastQuery) + '’.', 'Aucun résultat pour « ' + esc(lastQuery) + ' ».') + '</p>';
     return;
   }
-  const lists = playlists.map((pl, i) => '<button class="mu-pl mu-pl--' + i % 4 + '" data-playlist="' + esc(pl.name) + '">' + icon('play', 26) + '<b>' + esc(pl.label) + '</b>' + (pl.volume == null ? '' : '<span>volume ' + pl.volume + ' %</span>') + '</button>').join('');
+  const lists = playlists.map((pl, i) => '<button class="mu-pl mu-pl--' + i % 4 + '" data-playlist="' + esc(pl.name) + '">' + icon('play', 26) + '<b>' + esc(pl.label) + '</b>' + (pl.volume == null ? '' : '<span>volume ' + pl.volume + tr('%', ' %') + '</span>') + '</button>').join('');
   const rec = speakers.length ? recent() : [];
   box.innerHTML = (lists ? '<section class="ms-sec"><div class="label">Playlists</div><div class="mu-lists">' + lists + '</div></section>' : '') +
-    (rec.length ? '<section class="ms-sec"><div class="label">Lancés récemment</div><div class="ms-grid">' +
+    (rec.length ? '<section class="ms-sec"><div class="label">' + tr('Recently played', 'Lancés récemment') + '</div><div class="ms-grid">' +
       rec.slice(0, 4).map((r) => itemHTML({ name: r.name, uri: r.uri, media_type: r.type, image: r.img, who: r.who }, 'recent')).join('') + '</div></section>' : '');
   $$('[data-playlist]', box).forEach((b) => b.addEventListener('click', () => playPlaylist(b.dataset.playlist)));
 }
@@ -171,7 +172,7 @@ async function runSearch(el, query) {
 function playItem(btn, enqueue) {
   const p = maPlayer();
   // Answer the tap immediately: AirPlay takes a couple of seconds to start anyway.
-  toast((enqueue === 'add' ? 'Ajouté à la file : ' : 'Lancement : ') + esc(btn.dataset.name) + ' · ' + esc(p.name), { icon: 'music' });
+  toast((enqueue === 'add' ? tr('Added to queue: ', 'Ajouté à la file : ') : tr('Starting: ', 'Lancement : ')) + esc(btn.dataset.name) + ' · ' + esc(p.name), { icon: 'music' });
   if (enqueue !== 'add') remember({ uri: btn.dataset.uri, type: btn.dataset.type, name: btn.dataset.name, who: btn.dataset.who || '', img: btn.dataset.img || '' });
   ha.call('music_assistant', 'play_media', { media_id: btn.dataset.uri, media_type: btn.dataset.type, enqueue }, { entity_id: p.id }).catch(fail);
 }
@@ -184,13 +185,13 @@ function nowHTML(p) {
     (ha.val(x.id) === 'playing' ? icon('music', 18) : '') + esc(x.name) + '</button>').join('');
   return '<div class="chips mu-tabs">' + tabs + '</div>' +
     '<div class="card mu-now">' + art(p.id, 'mu-art') +
-    '<div class="mu-meta"><div class="label">' + (np.playing ? 'En lecture' : np.paused ? 'En pause' : 'À l’arrêt') + ' · ' + esc(p.name) + '</div>' +
-    '<h2 class="serif mu-title">' + esc(np.title || 'Rien en cours') + '</h2><p class="mu-artist">' + esc(np.artist) + '</p>' +
+    '<div class="mu-meta"><div class="label">' + (np.playing ? tr('Playing', 'En lecture') : np.paused ? tr('Paused', 'En pause') : tr('Stopped', 'À l’arrêt')) + ' · ' + esc(p.name) + '</div>' +
+    '<h2 class="serif mu-title">' + esc(np.title || tr('Nothing playing', 'Rien en cours')) + '</h2><p class="mu-artist">' + esc(np.artist) + '</p>' +
     '<div class="mu-ctrl">' +
     '<button class="icon-btn" data-mp="' + p.id + '" data-act="media_previous_track">' + icon('prev', 24) + '</button>' +
     '<button class="mu-play" data-mp="' + p.id + '" data-act="media_play_pause">' + icon(np.playing ? 'pause' : 'play', 30) + '</button>' +
     '<button class="icon-btn" data-mp="' + p.id + '" data-act="media_next_track">' + icon('next', 24) + '</button>' +
-    (vol != null && (vol > 0 || np.title) ? '<div class="mu-vol"><button class="icon-btn" data-vol="-0.05">' + icon('minus', 22) + '</button><b class="num">' + Math.round(vol * 100) + ' %</b><button class="icon-btn" data-vol="0.05">' + icon('plus', 22) + '</button></div>' : '') +
+    (vol != null && (vol > 0 || np.title) ? '<div class="mu-vol"><button class="icon-btn" data-vol="-0.05">' + icon('minus', 22) + '</button><b class="num">' + Math.round(vol * 100) + tr('%', ' %') + '</b><button class="icon-btn" data-vol="0.05">' + icon('plus', 22) + '</button></div>' : '') +
     '</div></div></div>';
 }
 
@@ -210,12 +211,12 @@ function paintNow(el) {
 }
 
 function render(el) {
-  if (!available().length) { el.innerHTML = '<p class="empty">Aucun lecteur disponible.</p>'; return; }
+  if (!available().length) { el.innerHTML = '<p class="empty">' + tr('No player available.', 'Aucun lecteur disponible.') + '</p>'; return; }
   if (!$('.music', el)) {
     el.innerHTML = '<div class="music"><div class="mu-head"></div>' +
       '<form class="mu-search"' + (canSearch ? '' : ' style="display:none"') + '><span class="mu-search-ic">' + icon('search', 24) + '</span>' +
-      '<input class="ms-input" type="search" placeholder="Titre, artiste, album…" autocomplete="off">' +
-      '<button class="ms-clear" type="button" aria-label="Effacer">' + icon('x', 22) + '</button></form>' +
+      '<input class="ms-input" type="search" placeholder="' + tr('Song, artist, album…', 'Titre, artiste, album…') + '" autocomplete="off">' +
+      '<button class="ms-clear" type="button" aria-label="' + tr('Clear', 'Effacer') + '">' + icon('x', 22) + '</button></form>' +
       '<div class="mu-browse"></div></div>';
     const input = $('.ms-input', el);
     const music = $('.music', el);

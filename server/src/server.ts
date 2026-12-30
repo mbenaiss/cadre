@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { UserError } from "../../icloud/src/errors.ts";
 import { ask, resetAgent } from "./agent.ts";
 import { HomeConfig, publicConfig } from "./config.ts";
 import { dashboard } from "./dashboard.ts";
 import { discover } from "./discovery.ts";
-import { DATA_DIR, STATE_DIR, env, homeAssistantUrl, prepareData } from "./env.ts";
+import { DATA_DIR, STATE_DIR, env, prepareData } from "./env.ts";
 import { chosen, features, parcelsDb, served, teamId } from "./features.ts";
 import { football } from "./football.ts";
 import { frameToken } from "./frame-token.ts";
@@ -12,13 +13,15 @@ import { forward, haTarget } from "./ha-proxy.ts";
 import { type Link, relay } from "./ha-relay.ts";
 import { readHouse } from "./ha-session.ts";
 import { homelab, startHomelab } from "./homelab.ts";
-import { LastSeen } from "./last-seen.ts";
+import { languageFrom } from "./lang.ts";
 import { metro, metroActive, metroConfigured } from "./metro.ts";
 import { Pairing, VALID_MINUTES, same } from "./pairing.ts";
 import { parcels } from "./parcels.ts";
 import { lastPerf, savePerf } from "./perf.ts";
 import { listPhotos, photoFile } from "./photos.ts";
 import { guestDetail, nodeDetail, proxmox, proxmoxConfigured } from "./proxmox.ts";
+import { homeAssistant, settings } from "./settings.ts";
+import { Setup } from "./setup.ts";
 
 const SMALL_BODY = 64 * 1024;
 // Ten seconds of speech weigh about 320 KB.
@@ -26,16 +29,21 @@ const BIG_BODY = 2 * 1024 * 1024;
 
 export async function serve(port: number) {
   prepareData();
-  const haUrl = homeAssistantUrl(), haReady = !!(haUrl && env("HA_TOKEN"));
-  if (!haReady) console.error("HA_URL and HA_TOKEN are needed to show the house. Set them, then start the server again.");
+  const first = homeAssistant();
+  if (first.locked && !first.ready) console.error("HA_URL and HA_TOKEN go together: set both, or remove both to connect Home Assistant from the screen.");
   const token = frameToken(), origin = env("CADRE_ORIGIN"), only = chosen();
   const home = new HomeConfig({
     file: join(DATA_DIR, "config.json"), stateFile: join(STATE_DIR, "discovered.json"),
-    discover: haReady ? async () => discover(await readHouse(haUrl, env("HA_TOKEN"))) : undefined,
+    chosen: () => settings.config,
+    discover: () => { const { url, token, ready } = homeAssistant(); return ready ? readHouse(url, token).then(discover) : undefined; },
   });
+  languageFrom(() => home.current().language);
   home.current();
   void home.refresh();
-  const pairing = new Pairing(), seen = new LastSeen(join(STATE_DIR, "last-seen"));
+  const pairing = new Pairing();
+
+  const link = relay(token, () => home.current().music?.playlistScript?.replace(/^script\./, ""));
+  const setup = new Setup({ home, only, onHome: link.drop });
 
   const icloud = !only || only.has("icloud") ? await import("../../icloud/src/service.ts") : null;
   const dist = env("DASHBOARD_DIR") || new URL("../../dashboard/dist", import.meta.url).pathname;
@@ -59,7 +67,7 @@ export async function serve(port: number) {
     // Listing shared albums or signing in can keep Apple busy for a while.
     idleTimeout: 120,
     maxRequestBodySize: BIG_BODY,
-    websocket: relay(haUrl, token, () => home.current().music?.playlistScript?.replace(/^script\./, "")),
+    websocket: link.websocket,
     // The default page of an error shows the source around it.
     error(e) { console.error(`request failed: ${e.message}`); return json({ error: "internal" }, 500); },
     async fetch(req, server) {
@@ -85,22 +93,36 @@ export async function serve(port: number) {
         return json({ token });
       }
 
+      const site = `${req.headers.get("x-forwarded-proto") === "https" ? "https" : "http"}://${req.headers.get("host")}`;
+      // Before the token: it is Home Assistant that sends the browser here.
+      if (get && path === "/setup/home/back") {
+        return new Response(null, { status: 302, headers: { Location: `/app/index.html#setup=${await setup.back(url.searchParams)}` } });
+      }
+
       // Checked before the token: a browser can send none with these.
+      const house = homeAssistant(), haReady = house.ready;
       const target = haReady ? haTarget(req.method, path) : null;
       if (haReady && get && path === "/ha/api/websocket") {
         return server.upgrade(req, { data: { state: "waiting" } }) ? undefined : json({ error: "websocket_expected" }, 426);
       }
-      if (target && !target.auth) return withCors(await forward(haUrl, target, url.search, req));
+      if (target && !target.auth) return withCors(await forward(house, target, url.search, req));
 
       if (!same(req.headers.get("authorization")?.replace(/^Bearer /i, "") ?? "", token)) return json({ error: "unauthorized" }, 401);
-      seen.record(req.headers.get("user-agent"));
 
-      if (target) return withCors(await forward(haUrl, target, url.search, req, post ? await req.arrayBuffer() : undefined));
+      if (target) return withCors(await forward(house, target, url.search, req, post ? await req.arrayBuffer() : undefined));
       if (path.startsWith("/ha/")) return json({ error: "not_found" }, 404);
 
       if (post && path === "/pair/new") return json({ code: pairing.renew(), validMinutes: VALID_MINUTES });
-      if (get && path === "/frame/seen") return json({ at: seen.at });
-      if (get && path === "/config") { const c = await home.fresh(); return json(publicConfig(c, features(c, only))); }
+      if (get && path === "/config") { const c = await home.fresh(); return json({ ...publicConfig(c, features(c, only)), ...(haReady ? {} : { setup: true }) }); }
+      if (path === "/setup" || path.startsWith("/setup/")) {
+        try {
+          const answer = await setup.handle({ method: req.method, path, body: post ? await jsonBody(req) : null, site, query: url.searchParams });
+          return answer === undefined ? json({ error: "not_found" }, 404) : json(answer);
+        } catch (e) {
+          if (e instanceof UserError) return json({ error: e.code }, e.status);
+          throw e;
+        }
+      }
 
       const action = icloud?.icloudAction(req.method, path);
       if (action) {
@@ -126,8 +148,8 @@ export async function serve(port: number) {
 
       if (on("assistant") && post && path === "/agent") {
         const { text, context } = (await jsonBody(req)) ?? {};
-        if (typeof text !== "string" || !text.trim()) return json({ error: "texte vide" }, 400);
-        return attempt(async () => ({ text: await ask(text.trim().slice(0, 2000), String(context ?? "").slice(0, 4000), { prompt: c.assistant?.prompt, haUrl }) }));
+        if (typeof text !== "string" || !text.trim()) return json({ error: "empty" }, 400);
+        return attempt(async () => ({ text: await ask(text.trim().slice(0, 2000), String(context ?? "").slice(0, 4000), { prompt: c.assistant?.prompt }) }));
       }
       if (on("assistant") && post && path === "/agent/reset") { resetAgent(); return json({ ok: true }); }
       if (on("metro") && get && path === "/metro") {

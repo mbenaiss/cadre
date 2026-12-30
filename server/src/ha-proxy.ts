@@ -1,6 +1,6 @@
-// The few Home Assistant addresses a screen needs besides the WebSocket. HA_TOKEN stays here: it is added on the way, and
+// The few Home Assistant addresses a screen needs besides the WebSocket. The token of Home Assistant stays here: it is added on the way, and
 // never sent to an address that a client could choose.
-import { env } from "./env.ts";
+import type { HomeAssistant } from "./settings.ts";
 
 export interface Target { path: string; auth: boolean; image: boolean }
 
@@ -25,13 +25,13 @@ export function haTarget(method: string, pathname: string): Target | null {
 
 const json = (error: string, status: number) => Response.json({ error }, { status });
 
-export async function forward(haUrl: string, target: Target, search: string, req: Request, body?: ArrayBuffer): Promise<Response> {
+export async function forward(home: HomeAssistant, target: Target, search: string, req: Request, body?: ArrayBuffer): Promise<Response> {
   const headers = new Headers();
-  if (target.auth) headers.set("Authorization", `Bearer ${env("HA_TOKEN")}`);
+  if (target.auth) headers.set("Authorization", `Bearer ${home.token}`);
   for (const name of ["Content-Type", "X-Speech-Content"]) { const v = req.headers.get(name); if (v && req.method === "POST") headers.set(name, v); }
   let r: Response;
   try {
-    r = await fetch(haUrl + target.path + search, {
+    r = await fetch(home.url + target.path + search, {
       method: req.method, headers, body, redirect: "manual", signal: AbortSignal.any([req.signal, AbortSignal.timeout(60_000)]),
     });
   } catch { return json("home_assistant_unreachable", 502); }

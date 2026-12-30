@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { sensorName } from './labels.js';
 import { airLevel } from './views/maison.js';
 import { openLights } from './lights.js';
+import { many, tr } from './i18n.js';
 
 const fail = (e) => toast(e.message, { error: true, icon: 'x' });
 const DOMAINS = ['light', 'switch', 'fan', 'climate', 'vacuum', 'media_player', 'cover', 'lock', 'binary_sensor', 'sensor', 'event'];
@@ -54,20 +55,20 @@ const agoText = (iso) => {
   const t = Date.parse(iso);
   if (isNaN(t)) return iso;
   const m = (Date.now() - t) / 60000;
-  if (m < 0) return 'dans ' + fmt.mins(-m);
-  if (m < 1) return 'à l’instant';
-  if (m < 1440) return 'il y a ' + fmt.mins(m);
+  if (m < 0) return tr('in ', 'dans ') + fmt.mins(-m);
+  if (m < 1) return tr('just now', 'à l’instant');
+  if (m < 1440) return tr(fmt.mins(m) + ' ago', 'il y a ' + fmt.mins(m));
   const d = new Date(t);
-  return fmt.rel(d) + ' à ' + fmt.time(d);
+  return fmt.rel(d) + tr(' at ', ' à ') + fmt.time(d);
 };
 const BIN = {
-  moisture: ['Fuite !', 'Sec'], smoke: ['Fumée !', 'RAS'], battery: ['Faible', 'OK'], problem: ['Défaut', 'OK'], door: ['Ouverte', 'Fermée'],
-  window: ['Ouverte', 'Fermée'], opening: ['Ouvert', 'Fermé'], occupancy: ['Présence', 'Personne'], motion: ['Mouvement', 'Calme'], tamper: ['Manipulé', 'OK'],
+  moisture: [tr('Leak!', 'Fuite !'), tr('Dry', 'Sec')], smoke: [tr('Smoke!', 'Fumée !'), tr('Clear', 'RAS')], battery: [tr('Low', 'Faible'), 'OK'], problem: [tr('Fault', 'Défaut'), 'OK'], door: [tr('Open', 'Ouverte'), tr('Closed', 'Fermée')],
+  window: [tr('Open', 'Ouverte'), tr('Closed', 'Fermée')], opening: [tr('Open', 'Ouvert'), tr('Closed', 'Fermé')], occupancy: [tr('Occupied', 'Présence'), tr('Empty', 'Personne')], motion: [tr('Motion', 'Mouvement'), tr('Still', 'Calme')], tamper: [tr('Tampered', 'Manipulé'), 'OK'],
 };
 const STATES = {
-  on: 'Allumé', off: 'Éteint', docked: 'À la base', cleaning: 'Nettoyage', returning: 'Retour à la base', idle: 'Inactif', paused: 'En pause', error: 'Erreur',
-  playing: 'Lecture', standby: 'Veille', open: 'Ouvert', closed: 'Fermé', locked: 'Verrouillé', unlocked: 'Déverrouillé', heat: 'Chauffe', cool: 'Froid', auto: 'Auto',
-  unavailable: 'Indisponible', unknown: '–',
+  on: tr('On', 'Allumé'), off: tr('Off', 'Éteint'), docked: tr('Docked', 'À la base'), cleaning: tr('Cleaning', 'Nettoyage'), returning: tr('Returning', 'Retour à la base'), idle: tr('Idle', 'Inactif'), paused: tr('Paused', 'En pause'), error: tr('Error', 'Erreur'),
+  playing: tr('Playing', 'Lecture'), standby: tr('Standby', 'Veille'), open: tr('Open', 'Ouvert'), closed: tr('Closed', 'Fermé'), locked: tr('Locked', 'Verrouillé'), unlocked: tr('Unlocked', 'Déverrouillé'), heat: tr('Heating', 'Chauffe'), cool: tr('Cooling', 'Froid'), auto: 'Auto',
+  unavailable: tr('Unavailable', 'Indisponible'), unknown: '–',
 };
 const bad = (id) => {
   const s = ha.state(id), dc = s.attributes.device_class;
@@ -78,13 +79,13 @@ const bad = (id) => {
 
 function value(id) {
   const s = ha.state(id), a = s.attributes, d = id.split('.')[0];
-  if (d === 'binary_sensor') return (BIN[a.device_class] || ['Oui', 'Non'])[s.state === 'on' ? 0 : 1];
+  if (d === 'binary_sensor') return (BIN[a.device_class] || [tr('Yes', 'Oui'), tr('No', 'Non')])[s.state === 'on' ? 0 : 1];
   if (d === 'event') return (a.event_type ? esc(String(a.event_type).replace(/_/g, ' ')) + ' · ' : '') + agoText(s.state);
   if (a.device_class === 'timestamp') return agoText(s.state);
-  if (d === 'light' && s.state === 'on' && a.brightness != null) return 'Allumée · ' + Math.round(a.brightness / 2.55) + ' %';
-  if (d === 'fan' && s.state === 'on' && a.percentage != null) return 'Allumé · ' + a.percentage + ' %';
+  if (d === 'light' && s.state === 'on' && a.brightness != null) return tr('On · ', 'Allumée · ') + Math.round(a.brightness / 2.55) + tr('%', ' %');
+  if (d === 'fan' && s.state === 'on' && a.percentage != null) return tr('On · ', 'Allumé · ') + a.percentage + tr('%', ' %');
   if (d === 'climate' && a.current_temperature != null) return (STATES[s.state] || esc(s.state)) + ' · ' + fmt.n(a.current_temperature, 1) + ' °C';
-  if (d === 'media_player' && s.state === 'playing' && a.media_title) return 'Lecture · ' + esc(a.media_title);
+  if (d === 'media_player' && s.state === 'playing' && a.media_title) return tr('Playing · ', 'Lecture · ') + esc(a.media_title);
   const n = parseFloat(s.state);
   if (!isNaN(n) && /^-?[\d.]+$/.test(s.state)) return fmt.n(n, Math.abs(n) < 10 && n % 1 ? 1 : 0) + (a.unit_of_measurement ? ' ' + esc(a.unit_of_measurement) : '');
   return STATES[s.state] || esc(s.state);
@@ -96,7 +97,7 @@ function deviceHTML(g) {
   const up = g.list.filter((id) => ha.ok(id) && ha.val(id) !== 'unknown');
   if (!up.length) {
     return '<div class="rm-dev is-off"><div class="rm-dev-h"><div class="rm-dev-t"><b>' + esc(g.name) + '</b>' + (g.model ? '<small>' + esc(g.model) + '</small>' : '') +
-      '</div><span class="rm-dev-v">Hors ligne</span></div></div>';
+      '</div><span class="rm-dev-v">' + tr('Offline', 'Hors ligne') + '</span></div></div>';
   }
   const main = g.main && up.indexOf(g.main) > -1 ? g.main : null, on = main && ha.val(main) === 'on';
   const rest = up.filter((id) => id !== main && !(id.startsWith('switch.') && main && main.startsWith('light.')));
@@ -111,10 +112,10 @@ function deviceHTML(g) {
 }
 
 // ------------------------------------------------------------ 24 h history
-const METRICS = [['temp', 'Température', '°', 1, '#7F77DD'], ['hum', 'Humidité', ' %', 0, '#378ADD'], ['co2', 'CO₂', ' ppm', 0, '#EF9F27'], ['pm', 'PM2.5', ' µg', 0, '#D4537E']];
+const METRICS = [['temp', tr('Temperature', 'Température'), '°', 1, '#7F77DD'], ['hum', tr('Humidity', 'Humidité'), tr('%', ' %'), 0, '#378ADD'], ['co2', 'CO₂', ' ppm', 0, '#EF9F27'], ['pm', 'PM2.5', ' µg', 0, '#D4537E']];
 
 function chart(pts, color, unit, digits) {
-  if (pts.length < 2) return '<p class="empty">Pas d’historique.</p>';
+  if (pts.length < 2) return '<p class="empty">' + tr('No history.', 'Pas d’historique.') + '</p>';
   const w = 300, h = 70, t0 = Date.now() - 864e5;
   const vs = pts.map((p) => p[1]), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
   const xy = pts.map((p) => ((p[0] - t0) / 864e5 * w).toFixed(1) + ',' + (h - 6 - (p[1] - lo) / span * (h - 14)).toFixed(1));
@@ -138,24 +139,24 @@ let live = null;
 function topHTML(room) {
   const tile = (id, ic, text, cls) => (id && ha.ok(id) ? '<div class="rm-kpi ' + (cls || '') + '">' + icon(ic, 20) + '<b class="num">' + text + '</b></div>' : '');
   const co2 = room.co2 && ha.ok(room.co2) ? ha.num(room.co2) : null, lvl = co2 != null ? airLevel(co2) : null;
-  return '<div class="rm-kpis">' + tile(room.temp, 'thermo', fmt.n(ha.num(room.temp), 1) + '°', 'rm-kpi--t') + tile(room.hum, 'drop', fmt.n(ha.num(room.hum)) + ' %') +
+  return '<div class="rm-kpis">' + tile(room.temp, 'thermo', fmt.n(ha.num(room.temp), 1) + '°', 'rm-kpi--t') + tile(room.hum, 'drop', fmt.n(ha.num(room.hum)) + tr('%', ' %')) +
     (lvl ? '<div class="rm-kpi"><i class="co2p co2p--' + lvl.k + '">' + fmt.n(co2) + ' ppm</i><span>' + lvl.t + '</span></div>' : '') +
     tile(room.pm, 'sparkle', 'PM2.5 ' + fmt.n(ha.num(room.pm))) + '</div>';
 }
 
 const kind = (g) => (g.main && g.main.startsWith('light.') ? 'light' : g.main && g.main.startsWith('switch.') ? 'plug' : 'other');
-const SECTIONS = [['light', 'Lumières', 'bulb'], ['plug', 'Prises', 'bolt'], ['other', 'Autres appareils', 'home']];
+const SECTIONS = [['light', tr('Lights', 'Lumières'), 'bulb'], ['plug', tr('Plugs', 'Prises'), 'bolt'], ['other', tr('Other devices', 'Autres appareils'), 'home']];
 
 function devicesHTML(groups) {
-  if (!groups.length) return '<p class="empty">Aucun appareil rattaché à cette pièce dans Home Assistant.</p>';
+  if (!groups.length) return '<p class="empty">' + tr('No devices are linked to this room in Home Assistant.', 'Aucun appareil rattaché à cette pièce dans Home Assistant.') + '</p>';
   return SECTIONS.map(([k, title, ic]) => {
     const list = groups.filter((g) => kind(g) === k);
     if (!list.length) return '';
     const on = list.filter((g) => g.main && ha.val(g.main) === 'on').length;
     const warns = list.filter((g) => g.list.some((id) => ha.ok(id) && bad(id))).length;
     return '<div class="label rm-l">' + icon(ic, 16) + title + ' · ' + list.length +
-      (k !== 'other' ? ' <span class="rm-count">' + on + ' allumée' + (on > 1 ? 's' : '') + '</span>' : '') +
-      (warns ? ' · <span class="rm-warn">' + warns + ' à surveiller</span>' : '') + '</div>' +
+      (k !== 'other' ? ' <span class="rm-count">' + many(on, 'on', 'on', 'allumée', 'allumées') + '</span>' : '') +
+      (warns ? ' · <span class="rm-warn">' + warns + tr(' to watch', ' à surveiller') + '</span>' : '') + '</div>' +
       '<div class="rm-devs">' + list.map(deviceHTML).join('') + '</div>';
   }).join('');
 }
@@ -168,9 +169,9 @@ function bindDevices(el) {
 }
 
 export function openRoom(room) {
-  sheet('<div class="label">' + icon('home', 18) + 'Pièce</div><div class="rm-head"><h2 class="sheet-h serif">' + esc(room.name) + '</h2>' +
-    (room.light ? '<button class="chip" data-lights>' + icon('bulb', 18) + 'Réglages lumières</button>' : '') + '</div>' +
-    '<div class="rm-top">' + topHTML(room) + '</div><div class="rm-hist"><p class="empty">Chargement de l’historique…</p></div><div class="rm-body"><p class="empty">Chargement…</p></div>', {
+  sheet('<div class="label">' + icon('home', 18) + tr('Room', 'Pièce') + '</div><div class="rm-head"><h2 class="sheet-h serif">' + esc(room.name) + '</h2>' +
+    (room.light ? '<button class="chip" data-lights>' + icon('bulb', 18) + tr('Light settings', 'Réglages lumières') + '</button>' : '') + '</div>' +
+    '<div class="rm-top">' + topHTML(room) + '</div><div class="rm-hist"><p class="empty">' + tr('Loading history…', 'Chargement de l’historique…') + '</p></div><div class="rm-body"><p class="empty">' + tr('Loading…', 'Chargement…') + '</p></div>', {
     cls: 'sheet--server sheet--room',
     onClose: () => { if (live) live(); live = null; },
     onMount: (el, close) => {
@@ -190,7 +191,7 @@ export function openRoom(room) {
         paint();
         let tm = null;
         live = ha.onChange((id) => { if (ids.has(id) && !tm) tm = setTimeout(() => { tm = null; paint(); }, 300); });
-      }).catch((e) => { const b = $('.rm-body', el); if (b) b.innerHTML = '<p class="empty">Appareils indisponibles : ' + esc(e.message) + '</p>'; });
+      }).catch((e) => { const b = $('.rm-body', el); if (b) b.innerHTML = '<p class="empty">' + tr('Devices unavailable: ', 'Appareils indisponibles : ') + esc(e.message) + '</p>'; });
     },
   });
 }

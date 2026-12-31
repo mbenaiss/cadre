@@ -28,8 +28,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
+      # The server tests check the sealed secrets with the code of the dashboard.
       - name: Install the packages of the dashboard
-        if: matrix.part == 'dashboard'
+        if: matrix.part == 'dashboard' || matrix.part == 'server'
         working-directory: dashboard
         run: bun install --frozen-lockfile
       - name: Test
